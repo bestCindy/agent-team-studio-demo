@@ -2015,6 +2015,7 @@ function planHTML(r){
 function authorize13(yes){
  const r=live
  if(!r?.awaitPlan||r.busy)return
+ if(r.serverMode)return advanceRemote(r,yes?'approve':'reject')
  if(!yes)return endRun(r,'未批准派工')
  r.awaitPlan=false;r.approved=true;saveRunCheckpoint();advance(r)
 }
@@ -2202,11 +2203,13 @@ function historyHtml(){}
 function approveRun(yes){
  const r=live
  if(!r||r.busy||phaseAt(r).kind!=='人工')return
+ if(r.serverMode)return advanceRemote(r,yes?'approve':'reject')
  const status=transition(r,{decision:yes?'pass':'reject',output:yes?'已批准以上版本的产物，仅限本次交付。':'本轮人工审批拒绝。',evidence:'本轮人工确认 · '+new Date().toLocaleString('zh-CN')})
  saveRunCheckpoint();if(status)return endRun(r,status)
  advance(r)
 }
 async function advance(r){
+ if(r.serverMode)return advanceRemote(r)
  if(r.busy||live!==r)return
  r.busy=true
  try{
@@ -2243,10 +2246,78 @@ function saveDelivery(){
  const a=document.createElement('a')
  a.href=URL.createObjectURL(new Blob([$('runOutput').value],{type:'text/markdown;charset=utf-8'}));a.download='delivery.md';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)
 }
+
+function remoteEligible(t){
+ return t?.demo===1&&t.demoRevision===2&&!t.steps.some(a=>a.parallelWithNext||(a.toolRefs||[]).some(ref=>!library.servers.some(m=>[GH_MCP,PW_MCP].includes(m.endpoint)&&ref.startsWith(m.name+'/'))))
+}
+function runtimeNote(){return remoteEligible(team())?'LangGraph 服务端 · 检查点 24 小时内可恢复 · 不持续后台派发':'按实际 Task 调用模型 · MCP 查询另计 · 运行记录仅存本机'}
+function pauseRemote(r){
+ r.control.abort();r.key='';r.status='已暂停 · 可继续';r.restorable=true;live=null;saveRunCheckpoint();paint13(true)
+}
+async function runtimeFetch(r,path,body){
+ const res=await fetch(studioApi('/api/runs/'+path),{method:'POST',credentials:'omit',headers:{'Content-Type':'application/json',...(r.key?{'X-DS-Key':r.key}:{})},body:JSON.stringify(body),signal:r.control.signal,redirect:'error',cache:'no-store'})
+ const x=await res.json().catch(()=>{throw Error('服务端返回异常，请重试。')})
+ if(!res.ok){if(res.status===401)r.key='';throw Error(x.error||'服务端运行失败')}
+ return x
+}
+function applyRemote(r,x){
+ if(!x.run||x.engine!=='langgraph')throw Error('无法识别服务端运行记录')
+ // Local fields and access capability are never sent into model context.
+ const {library:ignored,...snapshot}=x.run
+ for(const field of ['status','error','awaitPlan','approved','plan','taskGraph','taskState','artifacts','skipped','nodeRetries','policy','sw','base'])if(!(field in snapshot))delete r[field]
+ Object.assign(r,snapshot,{serverId:x.id,serverRevision:x.revision})
+ if(x.access)r.serverAccess=x.access
+}
+async function runtimeSecrets(r){
+ const result={}
+ if(r.offline)return result
+ const refs=phaseAt(r).toolRefs||[]
+ for(const m of library.servers)if([GH_MCP,PW_MCP].includes(m.endpoint)&&refs.some(ref=>ref.startsWith(m.name+'/'))){
+  const secret=await vaultOp(()=>readMcpSecret(m))
+  if(secret===null)throw Error('请重新连接本节点的只读 MCP 凭证。')
+  result[m.endpoint]=secret
+ }
+ return result
+}
+async function advanceRemote(r,action='next'){
+ if(r.busy||live!==r)return
+ r.busy=true
+ const viewedRevision=r.serverRevision
+ try{
+  if(!r.serverId){
+   const config={team:r.t,text:r.text,offline:r.offline,library:{skills:library.skills.map(({name,body})=>({name,body})),servers:library.servers.map(({name,endpoint,consent,transport,repoScope,catalog})=>({name,endpoint,consent,transport,repoScope,catalog}))}}
+   const x=await runtimeFetch(r,'create',config);if(live!==r)return;applyRemote(r,x);saveRunCheckpoint()
+  }else{
+   const x=await runtimeFetch(r,'state',{id:r.serverId,access:r.serverAccess});if(live!==r)return
+   applyRemote(r,x);saveRunCheckpoint()
+   if(x.executing){r.error='上一个节点正在服务端完成，请稍后重试。';paint13(true);return}
+   if(action!=='next'&&viewedRevision!==r.serverRevision){if(r.status)return endRun(r,r.status);paint13(true);return}
+  }
+  while(live===r){
+   if(r.status)return endRun(r,r.status)
+   if(action==='next'&&(r.awaitPlan||phaseAt(r).kind==='人工')){paint13(true);return}
+   const currentRevision=r.serverRevision
+   const payload={id:r.serverId,access:r.serverAccess,revision:currentRevision,action,secrets:action==='next'?await runtimeSecrets(r):{}}
+   if(live!==r)return
+   r.remoteInFlight=action==='next';paint13()
+   const [x]=await Promise.all([runtimeFetch(r,'step',payload),r.offline?new Promise(resolve=>setTimeout(resolve,850)):Promise.resolve()])
+   if(live!==r)return
+   r.remoteInFlight=false;applyRemote(r,x);saveRunCheckpoint();if(r.status)return endRun(r,r.status);paint13()
+   action='next'
+   if(r.error){paint13(true);return}
+   if(x.executing||r.serverRevision===currentRevision&&!r.status){r.error='节点执行状态已刷新，请重试。';paint13(true);return}
+  }
+ }catch(e){
+  if(live!==r)return
+  r.error=e.message||'服务端连接异常，重试将从已保存的检查点继续。'
+  saveRunCheckpoint();paint13(true)
+ }finally{r.remoteInFlight=false;r.busy=false}
+}
+
 const rooms=new Map()
 const CHECKPOINT_KEY='studio.task-runs.1'
 function checkpointRun(r){
- const keys=['interactive','taskScheduler','id','t','base','text','context','offline','i','rework','history','valid','feedback','requests','mcpCount','plan','policy','sw','awaitPlan','approved','taskGraph','taskState','artifacts','planVersion','nodeRetries','skipped','error','status','output','restorable']
+ const keys=['interactive','taskScheduler','id','t','base','text','context','offline','i','rework','history','valid','feedback','requests','mcpCount','plan','policy','sw','awaitPlan','approved','taskGraph','taskState','artifacts','planVersion','nodeRetries','skipped','error','status','output','restorable','serverMode','serverId','serverAccess','serverRevision']
  const copy=Object.fromEntries(keys.filter(k=>r[k]!==undefined).map(k=>[k,r[k]]))
  return JSON.parse(JSON.stringify(copy,(key,value)=>typeof value==='string'&&r.key&&value.includes(r.key)?value.split(r.key).join('[已隐藏密钥]'):value))
 }
@@ -2260,7 +2331,7 @@ function saveRunCheckpoint(){
   const raw=JSON.stringify(snapshot)
   if(raw.length>2500000)throw Error('记录过大')
   localStorage.setItem(CHECKPOINT_KEY,raw)
-  const badge=$('charge');if(badge)badge.textContent='按实际 Task 调用模型 · 运行记录仅存本机'
+  const badge=$('charge');if(badge)badge.textContent=runtimeNote()
  }catch{const badge=$('charge');if(badge)badge.textContent='本机存储不足或不可用 · 本轮仍可运行，刷新前请导出'}
 }
 function restoreRunCheckpoints(){
@@ -2338,7 +2409,7 @@ function showRoom(){
  $('switchTeam').value=String(k)
  $('chat').value=room13().draft
  $('example').hidden=!team().task; $('offlineSend').hidden=!unchangedDemo(team())
- $('charge').textContent='按实际 Task 调用模型 · MCP 查询另计 · 运行记录仅存本机'
+ $('charge').textContent=runtimeNote()
  $('attention').innerHTML=''
  resizeMessage();paint13(true);keyBadge()
 }
@@ -2347,12 +2418,12 @@ async function keyBadge(){
  $('modelBtn').textContent=saved?'模型设置 · 已保存':'模型设置'
 }
 function settings13(go=false){
- modal(go?'配置模型后发送':'模型设置',(go?'<p>尚未读取到可用的模型 Key，需求已保留。</p>':'')+keyPanel()+'<small id="backendHealth" role="status">正在检查后端连接…</small><p class="note">密钥经本站转发。需求、本轮上游产物、角色、技能正文及追问所需的上一轮摘要将发送至配置的模型服务（api.deepseek.com）。需求、任务及交付记录会保存在当前浏览器，可用「新对话」清除；关闭页面不会继续运行。请勿填写公司敏感信息。</p><div id="aiError" class="danger"></div><button class="wide primary" id="use13">'+(go?'保存并发送':'完成')+'</button>'+((go&&unchangedDemo(team()))?'<button class="wide" onclick="dlg.close();sendChat(true)">运行预设离线演示</button>':''))
+ modal(go?'配置模型后发送':'模型设置',(go?'<p>尚未读取到可用的模型 Key，需求已保留。</p>':'')+keyPanel()+'<small id="backendHealth" role="status">正在检查后端连接…</small><p class="note">密钥经本站转发。需求、本轮上游产物、角色、技能正文及追问所需的上一轮摘要将发送至配置的模型服务（api.deepseek.com）。软件团队运行记录还会保存于服务端，检查点 24 小时内可恢复；其他团队记录仅保存在本机。关闭页面不会继续派发新节点。请勿填写公司敏感信息。</p><div id="aiError" class="danger"></div><button class="wide primary" id="use13">'+(go?'保存并发送':'完成')+'</button>'+((go&&unchangedDemo(team()))?'<button class="wide" onclick="dlg.close();sendChat(true)">运行预设离线演示</button>':''))
  const health=$('backendHealth')
  fetch(studioApi('/api/health'),{credentials:'omit',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(8000)})
   .then(r=>{if(!r.ok)throw Error();return r.json()})
   .then(d=>{if(health.isConnected)health.textContent=d.status==='ok'?'后端连接正常':'后端暂不可用'})
-  .catch(()=>{if(health.isConnected)health.textContent='后端暂不可用，可继续离线演示'})
+  .catch(()=>{if(health.isConnected)health.textContent='后端暂不可用；其他团队仍可运行本机离线示例'})
  $('use13').onclick=async()=>{
   const b=$('use13');b.disabled=true
   const key=await selectedKey()
@@ -2419,7 +2490,7 @@ function taskProgress(r,a,i,active){
  if(i&&r?.taskGraph){
   const graph=r.taskGraph.filter(q=>q.node===i)
   if(graph.length)tasks=graph.map(q=>{
-   const st=r.taskState?.[q.id]||{},state=a.kind==='人工'&&atCurrent&&!valid?(active?'waiting':'blocked'):st.status==='error'?'blocked':st.status==='running'&&!active?'blocked':st.status||'pending'
+   const st=r.taskState?.[q.id]||{},state=a.kind==='人工'&&atCurrent&&!valid?(active?'waiting':'blocked'):r.serverMode&&r.remoteInFlight&&atCurrent&&active&&['pending','retry','error'].includes(st.status||'pending')&&q.dependencies.every(id=>r.taskState[id]?.status==='done')?'running':st.status==='error'?'blocked':st.status==='running'&&!active?'blocked':st.status||'pending'
    return task(q.title,state,{detail:q.task,acceptance:q.criteria.join('；'),attempts:st.attempts,active:state==='running'&&active,target:'task-'+q.id})
   })
  }
@@ -2550,7 +2621,7 @@ function unit13(r,i,j,x){
 function thread13(r,index){
  const rows=r.history.map((x,j)=>unit13(r,x.i,j,x)).join('')
  const here=r===live&&!r.awaitPlan
- return '<div class="bubble"><div class="requestLabel">任务需求</div><span>'+E(r.text)+'</span></div><div class="runlabel">'+(r.offline?'离线演示 · 预设内容':r.requests+' 次模型调用'+(r.mcpCount?' · '+r.mcpCount+' 次 MCP':''))+'　/　'+E(r.t.name)+'　/　返工 '+r.rework+' 次'+(r.taskGraph?' · '+r.taskGraph.filter(q=>r.taskState[q.id]?.status==='done').length+'/'+r.taskGraph.length+' Tasks':'')+'</div>'+reviewTrailHTML(r)+(!r.awaitPlan?planHTML(r):'')+rows+(r.awaitPlan?planHTML(r):'')+(r===live&&r.awaitPlan?'':here?(r.parallelNodes?.length?r.parallelNodes:[r.i]).map((i,j)=>unit13(r,i,r.history.length+j)).join(''):'<div class="receipt"><b>'+E(r.status)+'</b>'+(r.status==='已交付'?'<button onclick="receipt13('+index+')">查看交付包</button>':r.restorable&&r===room13().runs.at(-1)?'<button onclick="resumeCheckpoint('+index+')">继续执行</button>':'')+'</div>')
+ return '<div class="bubble"><div class="requestLabel">任务需求</div><span>'+E(r.text)+'</span></div><div class="runlabel">'+(r.offline?'离线演示 · 预设内容':r.requests+' 次模型调用'+(r.mcpCount?' · '+r.mcpCount+' 次 MCP':''))+'　/　'+E(r.t.name)+'　/　返工 '+r.rework+' 次'+(r.taskGraph?' · '+r.taskGraph.filter(q=>r.taskState[q.id]?.status==='done').length+'/'+r.taskGraph.length+' Tasks':'')+(r.serverMode?' · LangGraph 服务端':'')+'</div>'+reviewTrailHTML(r)+(!r.awaitPlan?planHTML(r):'')+rows+(r.awaitPlan?planHTML(r):'')+(r===live&&r.awaitPlan?'':here?(r.parallelNodes?.length?r.parallelNodes:[r.i]).map((i,j)=>unit13(r,i,r.history.length+j)).join(''):'<div class="receipt"><b>'+E(r.status)+'</b>'+(r.status==='已交付'?'<button onclick="receipt13('+index+')">查看交付包</button>':r.restorable&&r===room13().runs.at(-1)?'<button onclick="resumeCheckpoint('+index+')">继续执行</button>':'')+'</div>')
 }
 function paint13(force=false){
  const f=$('feed'),bottom=force||f.scrollHeight-f.scrollTop-f.clientHeight<110
@@ -2561,7 +2632,7 @@ function paint13(force=false){
  paintRail()
  $('counter').textContent=live?(live.awaitPlan?'待派工':live.error?'暂停':phaseAt(live).role+' · '+(live.i+1)+' / '+(live.t.steps.length+1)):rs.at(-1)?.status||''
  for(const id of ['fresh','switchTeam','modeChat','mode13','example','offlineSend','modelBtn','new15','export15'])$(id).disabled=!!live||sendPending
- $('send').disabled=sendPending; $('send').textContent=sendPending?'准备中…':live?'停止':'发送 ↑'
+ $('send').disabled=sendPending; $('send').textContent=sendPending?'准备中…':live?(live.serverMode?'暂停':'停止'):'发送 ↑'
  $('chat').placeholder=live?'团队正在执行，可先写下下一条需求…':rs.length?'继续补充需求，团队将重新执行…':'把需求发给团队，说明希望交付什么…'
  $('attention').innerHTML=!live?'':live.awaitPlan?'<div class="row"><b class="space">确认计划</b><button onclick="authorize13(false)">取消</button><button class="primary" onclick="authorize13(true)">批准派工</button></div>':live.error?'<div class="row"><b class="space">执行已暂停</b><button class="primary" onclick="retry13()">重试当前步骤</button></div>':phaseAt(live).kind==='人工'?'<div class="row"><b class="space">待人工审批</b><button onclick="approveRun(false)">拒绝</button><button class="primary" onclick="approveRun(true)">批准并继续</button></div>':''
  f.scrollTop=bottom?f.scrollHeight:scroll
@@ -2574,7 +2645,7 @@ function prepareSendStatus(pending){
  if($('offlineSend'))$('offlineSend').disabled=pending
 }
 async function sendChat(offline){
- if(live){endRun(live,'已停止');return}
+ if(live){if(live.serverMode){pauseRemote(live);return}endRun(live,'已停止');return}
  if(sendPending)return
  if(offline){
   if(unchangedDemo(team())){$('chat').blur();start13(true,'')}
@@ -2625,13 +2696,16 @@ function start13(offline,key){
  const t=team(),room=room13();
  const text=offline?scenarios[t.demo].task:$('chat').value.trim()
  if(!text||/(?:^|[^a-zA-Z0-9_])(?:sk-[a-zA-Z0-9_-]{12,}|github_pat_[a-zA-Z0-9_]{20,}|gh[pousr]_[a-zA-Z0-9_]{20,})/.test(text))return $('attention').textContent='请填写不含密钥的任务需求。'
+ const serverMode=remoteEligible(t)
+ if(serverMode&&!offline&&!confirm('本次软件任务将使用服务端 LangGraph；需求、配置、角色产物和查询证据将保留为服务器检查点（24小时内可恢复）。请勿提交公司敏感数据。是否继续？'))return
  const prev=room.runs.at(-1)
  const context=prev&&!prev.offline?{request:prev.text.slice(0,800),result:prev.valid.filter(x=>prev.t.steps[x.i]?.kind==='执行').slice(-2).map(x=>x.output.slice(0,1400))}:undefined
  if(!offline){room.draft='';$('chat').value='';resizeMessage()}
  setRoster(true);$('chat').blur()
- live={interactive:true,taskScheduler:true,id:++runSeq,t:structuredClone(t),key,text,context,offline,i:0,rework:0,history:[],valid:[],feedback:'',control:new AbortController(),busy:false,requests:0}
+ live={interactive:true,taskScheduler:true,id:++runSeq,t:structuredClone(t),key,text,context,offline,serverMode,i:0,rework:0,history:[],valid:[],feedback:'',control:new AbortController(),busy:false,requests:0}
  room.runs.push(live)
  saveRunCheckpoint();$('feed').scrollTop=$('feed').scrollHeight
+ if(live.serverMode)paint13(true)
  advance(live)
 }
 async function retry13(){
