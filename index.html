@@ -496,7 +496,7 @@ header button{background:white;border-color:#dce3f2;color:#273a5d;border-radius:
 <div id="attention"></div>
 <div id="composer">
 <textarea rows="2" id="chat" maxlength="3000" aria-label="向团队提出需求" placeholder="把需求发给团队，说明希望交付什么…"></textarea>
-<div class="row"><button onclick="settings13()" id="modelBtn">模型设置</button><button id="mcpBtn" onclick="pick(1,false)">MCP 服务</button><button id="example" onclick="fillExample()">填入示例</button><div class="space"></div><button id="send" class="primary" onclick="sendChat(false)">发送 ↑</button></div>
+<div class="row"><button onclick="settings13()" id="modelBtn">模型设置</button><button id="example" onclick="fillExample()">填入示例</button><div class="space"></div><button id="send" class="primary" onclick="sendChat(false)">发送 ↑</button></div>
 </div>
 <div id="charge"></div>
 </div>
@@ -733,7 +733,7 @@ function choose(i){idx=i;tab(1);root.classList.add('open');draw();$('right').scr
 function closeEdit(){root.classList.remove('open');tab(1);arrows();document.querySelectorAll('.node')[idx]?.focus({preventScroll:true})}
 root.addEventListener('click',e=>{if(e.target===root&&root.classList.contains('open'))closeEdit()})
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!dlg.open)closeEdit()})
-function draw(){teams.forEach(t=>t.steps.forEach(prepare));let t=team(),s=steps();$('left').innerHTML='<label class="designLabel" for="designTeam">选择团队</label><div class="designPicker">'+symbol14('lead')+'<select id="designTeam" aria-label="选择团队" onchange="k=+this.value;idx=0;closeEdit();draw()">'+teams.map((x,i)=>'<option value="'+i+'" '+(i===k?'selected':'')+'>'+E(x.name)+'</option>').join('')+'</select>'+symbol14('chev')+'</div><details class="goals"><summary>输入与交付目标</summary><label>输入材料</label><input value="'+E(t.input)+'" onchange="team().input=this.value;refresh();edit()"><label>交付目标</label><textarea rows="2" onchange="team().goal=this.value;refresh()">'+E(t.goal)+'</textarea></details><hr><div class="caption15 designCaption">团队成员 <span>'+s.length+'</span></div>'+memberTree(s,(a,i)=>({selected:idx===i,action:'choose('+i+')'}))+'<button class="wide" style="border-style:dashed" onclick="add()">＋ 添加成员</button><button class="wide" style="margin-top:10px" onclick="pick(0,false)">技能与工具</button><button class="wide link" onclick="test()">模拟流程异常</button><p class="note">配置保存在本机</p>';$('designTeam').value=String(k);refresh();edit();tab(page)}
+function draw(){teams.forEach(t=>t.steps.forEach(prepare));let t=team(),s=steps();$('left').innerHTML='<label class="designLabel" for="designTeam">选择团队</label><div class="designPicker">'+symbol14('lead')+'<select id="designTeam" aria-label="选择团队" onchange="k=+this.value;idx=0;closeEdit();draw()">'+teams.map((x,i)=>'<option value="'+i+'" '+(i===k?'selected':'')+'>'+E(x.name)+'</option>').join('')+'</select>'+symbol14('chev')+'</div><details class="goals"><summary>输入与交付目标</summary><label>输入材料</label><input value="'+E(t.input)+'" onchange="team().input=this.value;refresh();edit()"><label>交付目标</label><textarea rows="2" onchange="team().goal=this.value;refresh()">'+E(t.goal)+'</textarea></details><hr><div class="caption15 designCaption">团队成员 <span>'+s.length+'</span></div>'+memberTree(s,(a,i)=>({selected:idx===i,action:'choose('+i+')'}))+'<button class="wide" style="border-style:dashed" onclick="add()">＋ 添加成员</button><button class="wide link" onclick="test()">模拟流程异常</button><p class="note">配置保存在本机</p>';$('designTeam').value=String(k);refresh();edit();tab(page)}
 let compact=true;let report=null,visits=[],historySteps=[];
 const num=i=>String(i+1).padStart(2,'0');
 function refresh(){
@@ -817,13 +817,16 @@ function deps(){
  let enabled=steps().filter(active),keys=enabled.flatMap(a=>a.skillNames),refs=enabled.flatMap(a=>a.toolRefs);
  return {skills:library.skills.filter(x=>keys.includes(x.name)).map(v=>({name:v.name,content:md(v)})),mcpServers:library.servers.map(m=>({name:m.name,endpoint:m.endpoint,transport:m.transport,tools:m.tools.filter(n=>refs.includes(m.name+'/'+n))})).filter(m=>m.tools.length)}
 }
-function panel(a){return '<h3>技能与工具</h3>'+['Skill','MCP'].map((n,i)=>'<button class="cap" onclick="pick('+i+')"><b>'+n+'　'+(i?a.toolRefs:a.skillNames).length+'</b><small>'+E((i?a.toolRefs:a.skillNames).join('、')||'选择或创建')+'</small><i>＋</i></button>').join('')}
+function panel(a){
+ const section=(name,i,items)=>'<button class="cap" onclick="pick('+i+')"><b>'+name+' · '+items.length+'</b><small>'+E(items.join('、')||'尚未添加')+'</small><i>＋ 添加</i></button>'
+ return '<h3>本节点的能力</h3>'+section('Skill',0,a.skillNames)+section('MCP',1,a.toolRefs)+(a.mcpRequired?'<p class="note">此节点需要真实查询工具；请连接数据源并选择本角色所需的工具。</p>':'')
+}
 let cat=0,binding=true,picked=[],query='',current=-1;
 function pick(i,bind=true){binding=bind;cat=i;query='';picked=bind?[...(i?steps()[idx].toolRefs:steps()[idx].skillNames)]:[];listing()}
 function listing(){
  modal(binding?'为「'+E(steps()[idx].role)+'」选择'+(cat?'工具':'技能'):'能力库',
  (binding?'':'<div class="row"><button class="'+(!cat?'active':'')+'" onclick="pick(0,false)">Skills</button><button class="'+(cat?'active':'')+'" onclick="pick(1,false)">MCP 服务</button></div>')+
- '<p class="note">'+(cat?'连接服务并发现只读工具，再按角色选择。第三方 HTTPS 服务需允许浏览器跨域访问；stdio 仅导出声明。':'每份技能对应一个 SKILL.md。只有勾选的技能会绑定到本成员。')+'</p>'+
+ '<p class="note">'+(cat?'连接服务后，勾选本节点所需的只读工具。连接可复用，绑定仅影响当前节点。第三方 HTTPS 服务需允许跨域访问；stdio 仅导出声明。':'每份技能对应一个 SKILL.md。只有勾选的技能会绑定到本成员。')+'</p>'+
  '<div class="row"><input placeholder="搜索名称或说明" value="'+E(query)+'" oninput="query=this.value;rows()"><button onclick="createCap()">'+(cat?'＋ 登记服务':'＋ 创建技能')+'</button></div>'+
  (!cat?'<button class="link" onclick="document.getElementById(&quot;upload&quot;).click()">↑ 导入 SKILL.md</button><input hidden id="upload" type="file" accept=".md" onchange="importSkill(this.files[0])">':'')+
  '<div id="msg" role="alert" class="danger"></div><div id="list"></div>'+
@@ -1021,17 +1024,16 @@ async function mcpTransport(m,op,token,name,args,signal){
  try{return op==='discover'?await mcpDiscover(endpoint,token,signal):await mcpInvoke(endpoint,token,name,args,signal)}
  catch(e){if(e instanceof TypeError)throw Error('第三方服务不可直连：请检查 CORS、HTTPS 地址和服务可用性。');throw e}
 }
-function openPromptwatch(){pick(1,false);mcpConnectDialog(library.servers.findIndex(x=>x.endpoint===PW_MCP))}
-function mcpConnectDialog(i){
+function mcpConnectDialog(i,repair=false){
  const m=library.servers[i];if(!m)return
- modal('连接 '+E(m.name),'<button class="link" onclick="listing()">‹ 返回能力库</button><div class="card"><small>Streamable HTTP</small><p style="overflow-wrap:anywhere">'+E(m.endpoint)+'</p></div><label for="mcpSecret">API Key / Bearer Token</label><input id="mcpSecret" type="password" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="'+(m.endpoint===PW_MCP?'项目级只读 API Key':'无鉴权服务可留空')+'"><small id="mcpSaved">正在检查本机凭证…</small><p class="note">凭证仅保存在此浏览器的加密存储，不进入团队包或模型上下文。只连接你信任的服务。工具返回的数据会在绑定角色执行时发送给模型处理。第三方工具只读标记不等于权限保证，请使用受限凭证。</p><label class="tick"><input id="mcpConsent" type="checkbox" '+(m.consent?'checked':'')+'>我确认具有访问权且使用只读权限，同意所需数据交给模型处理</label><div class="row"><button id="mcpConnect" class="primary" onclick="connectMcp('+i+')">连接并发现工具</button><button class="link danger" onclick="forgetMcp('+i+')">清除凭证</button></div><div id="mcpStatus" role="status" class="note">'+(m.catalog?.length?E('最近发现 '+m.catalog.length+' 个只读工具'):'尚未发现工具')+'</div><div id="mcpCatalog">'+mcpCatalogHtml(m,i)+'</div>')
+ modal('连接 '+E(m.name),'<button class="link" onclick="'+(repair?'reauthMcpNode()':'listing()')+'">‹ '+(repair?'返回本节点':'返回节点工具列表')+'</button><div class="card"><small>Streamable HTTP</small><p style="overflow-wrap:anywhere">'+E(m.endpoint)+'</p></div><label for="mcpSecret">API Key / Bearer Token</label><input id="mcpSecret" type="password" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="'+(m.endpoint===PW_MCP?'项目级只读 API Key':'无鉴权服务可留空')+'"><small id="mcpSaved">正在检查本机凭证…</small><p class="note">凭证仅保存在此浏览器的加密存储，不进入团队包或模型上下文。只连接你信任的服务。工具返回的数据会在绑定角色执行时发送给模型处理。第三方工具只读标记不等于权限保证，请使用受限凭证。</p><label class="tick"><input id="mcpConsent" type="checkbox" '+(m.consent?'checked':'')+'>我确认具有访问权且使用只读权限，同意所需数据交给模型处理</label><div class="row"><button id="mcpConnect" class="primary" onclick="connectMcp('+i+','+repair+')">连接并发现工具</button><button class="link danger" onclick="forgetMcp('+i+','+repair+')">清除凭证</button></div><div id="mcpStatus" role="status" class="note">'+(m.catalog?.length?E('最近发现 '+m.catalog.length+' 个只读工具'):'尚未发现工具')+'</div><div id="mcpCatalog">'+mcpCatalogHtml(m,i,repair)+'</div>')
  const el=$('mcpSaved')
  vaultOp(()=>readMcpSecret(m)).then(v=>{if(el.isConnected)el.textContent=v===null?'首次连接时填写凭证。':'凭证已保存，留空沿用；输入新值可替换。'}).catch(()=>{if(el.isConnected)el.textContent='本机凭证不可读取，请重新输入。'})
 }
-function mcpCatalogHtml(m,i){
- return (m.catalog?.length?'<div class="card"><b>已发现 '+m.catalog.length+' 个只读工具</b><div style="max-height:190px;overflow:auto">'+m.catalog.map(t=>'<p><b>'+E(t.name)+'</b><br><small>'+E(t.description||'只读查询')+'</small></p>').join('')+'</div></div>':'')+(m.endpoint===PW_MCP&&m.catalog?.length?'<button class="wide primary" onclick="mcpBindGeo('+i+')">将查询工具绑定到 GEO 团队</button>':'')
+function mcpCatalogHtml(m,i,repair=false){
+ return (m.catalog?.length?'<div class="card"><b>已发现 '+m.catalog.length+' 个只读工具</b><div style="max-height:190px;overflow:auto">'+m.catalog.map(t=>'<p><b>'+E(t.name)+'</b><br><small>'+E(t.description||'只读查询')+'</small></p>').join('')+'</div></div>':'')+(!repair&&binding&&steps()[idx]?.mcpRole&&m.endpoint===PW_MCP&&m.catalog?.length?'<button class="wide primary" onclick="mcpRecommendNode('+i+')">选择本节点推荐工具</button>':'')+(!repair&&binding&&m.catalog?.length?'<button class="wide" onclick="listing()">返回选择工具</button>':'')
 }
-async function connectMcp(i){
+async function connectMcp(i,repair=false){
  const m=library.servers[i],b=$('mcpConnect'),msg=$('mcpStatus')
  if(!m||!$('mcpConsent').checked){msg.textContent='请先确认权限与数据使用范围。';return}
  b.disabled=true;msg.textContent='连接中 · 正在发现工具…'
@@ -1047,26 +1049,28 @@ async function connectMcp(i){
   if(!b.isConnected)return
   $('mcpSecret').value='';$('mcpSaved').textContent='凭证已保存，之后无需重复填写。'
   msg.textContent='✓ 发现 '+d.tools.length+' 个只读工具（服务共 '+d.total+' 个）'
-  $('mcpCatalog').innerHTML=mcpCatalogHtml(m,i)
+  $('mcpCatalog').innerHTML=mcpCatalogHtml(m,i,repair)
  }catch(e){if(b.isConnected)msg.textContent=redactMcp(e.message||'连接失败',token)}
  finally{if(b.isConnected)b.disabled=false}
 }
-async function forgetMcp(i){
- const m=library.servers[i];await vaultOp(()=>keyStore('delete',undefined,mcpSlot(m)));m.consent=false;save();mcpConnectDialog(i)
+async function forgetMcp(i,repair=false){
+ const m=library.servers[i];await vaultOp(()=>keyStore('delete',undefined,mcpSlot(m)));m.consent=false;save();mcpConnectDialog(i,repair)
 }
-function mcpBindGeo(i){
- if(live){$('mcpStatus').textContent='请先停止本轮运行，再修改角色绑定。';return}
- const m=library.servers[i],t=team().demo===3?team():teams.find(t=>t.demo===3)
- if(!t)return
- let bound=0
- for(const a of t.steps.filter(a=>a.mcpRole)){
-  const set=a.mcpRole==='visibility'?PW_VIS:PW_COMP
-  const chosen=[...m.catalog.filter(x=>PW_META.has(pwName(x.name))).slice(0,3),...m.catalog.filter(x=>set.has(pwName(x.name))).slice(0,5)]
-  if(!chosen.some(x=>set.has(pwName(x.name))))continue
-  a.toolRefs=[...new Set([...a.toolRefs.filter(v=>!v.startsWith(m.name+'/')),...chosen.map(x=>m.name+'/'+x.name)])];bound++
- }
- save();$('mcpStatus').textContent=bound===2?'✓ 已绑定可见度分析师与竞品分析师。可在节点配置中调整。':'只绑定 '+bound+' 个分析角色。缺少所需工具，请核对项目权限。'
- if(!binding){draw();showRoom()}
+function mcpRecommendNode(i){
+ if(live||!binding||cat!==1)return
+ const a=steps()[idx],m=library.servers[i]
+ if(!a?.mcpRole||m?.endpoint!==PW_MCP)return
+ const set=a.mcpRole==='visibility'?PW_VIS:PW_COMP
+ const chosen=[...m.catalog.filter(x=>PW_META.has(pwName(x.name))).slice(0,3),...m.catalog.filter(x=>set.has(pwName(x.name))).slice(0,5)]
+ if(!chosen.some(x=>set.has(pwName(x.name)))){$('mcpStatus').textContent='未找到此角色所需的查询工具，请核对权限。';return}
+ picked=[...new Set([...picked.filter(v=>!v.startsWith(m.name+'/')),...chosen.map(x=>m.name+'/'+x.name)])]
+ listing()
+ $('msg').className='ok';$('msg').textContent='已选中本节点推荐工具，请确认绑定。'
+}
+function reauthMcpNode(){
+ if(!live?.error)return
+ const a=phaseAt(live),ids=library.servers.map((m,i)=>({m,i})).filter(({m})=>m.transport==='Streamable HTTP'&&a.toolRefs?.some(ref=>ref.startsWith(m.name+'/')))
+ modal(E(a.role)+' · 工具连接',ids.map(({m,i})=>'<div class="card row"><b class="space">'+E(m.name)+'</b><button onclick="mcpConnectDialog('+i+',true)">重新连接</button></div>').join('')+'<p class="note">此处只修复当前节点的连接，不更改绑定。需要修改工具时，请停止运行后编辑节点。</p>')
 }
 
 function keyPanel(){
@@ -1293,14 +1297,14 @@ async function requestStep(r){
  const a=phaseAt(r),base=contextFor(r),refs=a.toolRefs||[]
  r.activeToolEvents=[]
  if(!refs.length){
-  if(a.mcpRequired)throw Error('此角色需要真实 MCP 数据。请连接 Promptwatch 并绑定查询工具后重新运行。')
+  if(a.mcpRequired)throw Error('此角色需要真实 MCP 数据。请在该节点配置中绑定查询工具后重新运行。')
   return callModelStep(r,base)
  }
  const available=[],secrets=new Map()
  for(const id of refs){
   const m=library.servers.find(x=>id.startsWith(x.name+'/'))
   const name=m?id.slice(m.name.length+1):'',entry=m?.catalog?.find(x=>x.name===name)
-  if(!entry||!m.consent||m.transport!=='Streamable HTTP')throw Error('工具 '+id+' 未完成可执行连接，请在 MCP 服务中发现工具。')
+  if(!entry||!m.consent||m.transport!=='Streamable HTTP')throw Error('工具 '+id+' 未完成可执行连接，请在该节点配置中连接服务并发现工具。')
   if(!secrets.has(m.endpoint)){
    const secret=await vaultOp(()=>readMcpSecret(m))
    if(secret===null)throw Error('请为 '+m.name+' 重新连接凭证。')
@@ -1415,6 +1419,11 @@ function toggleMode(){
   setRoster(true);document.body.classList.add('chatMode');$('mode13').textContent='流程设计';showRoom()
  }
 }
+function configureMember(i){
+ if(live)return
+ if(document.body.classList.contains('chatMode'))toggleMode()
+ choose(i)
+}
 function switchRoom(n){
  if(live)return
  k=n;idx=0;setRoster(true);draw();showRoom()
@@ -1464,7 +1473,7 @@ dlg.addEventListener('close',keyBadge)
 function welcome13(){
  const t=team()
  const mark='<svg aria-hidden="true" class="aura15" viewBox="0 0 180 100"><defs><linearGradient id="blue15" x1="0" x2=".8" y2="1"><stop stop-color="#38c5ff"/><stop offset=".47" stop-color="#3968ff"/><stop offset="1" stop-color="#855aff"/></linearGradient></defs><g fill="none" stroke="url(#blue15)">'+Array.from({length:24},(_,i)=>'<ellipse cx="90" cy="50" rx="39" ry="'+(16+i*.35)+'" transform="rotate('+(i*7.5)+' 90 50)" stroke-width=".88" opacity=".82"/>').join('')+'</g></svg>'
- return '<div class="welcome">'+mark+'<h1>今天要交付什么？</h1><p>'+E(t.goal||'向团队发送你的第一条需求')+'</p>'+(unchangedDemo(t)?'<div class="preview13"><small>示例任务</small><b>'+E(['为巴黎航线写一封英文促销邮件','为低价日历标出所有并列最低价','访问涨了 20%，为什么支付人数反而少了 60 人？','诊断 AI 可见度，生成 GEO 优化报告'][t.demo])+'</b><div class="row"><button onclick="fillExample()">使用这条需求</button><button class="link" onclick="sendChat(true)">离线演示</button></div></div>':'')+(t.demo===3?'<div class="preview13"><b>Promptwatch 数据源</b><p class="note">真实分析需先连接项目级只读 MCP。离线演示不调用外部数据。</p><button onclick="openPromptwatch()">连接 Promptwatch</button></div>':'')+'</div>'
+ return '<div class="welcome">'+mark+'<h1>今天要交付什么？</h1><p>'+E(t.goal||'向团队发送你的第一条需求')+'</p>'+(unchangedDemo(t)?'<div class="preview13"><small>示例任务</small><b>'+E(['为巴黎航线写一封英文促销邮件','为低价日历标出所有并列最低价','访问涨了 20%，为什么支付人数反而少了 60 人？','诊断 AI 可见度，生成 GEO 优化报告'][t.demo])+'</b><div class="row"><button onclick="fillExample()">使用这条需求</button><button class="link" onclick="sendChat(true)">离线演示</button></div></div>':'')+'</div>'
 }
 function focusUnit(i){
  const list=$('feed').querySelectorAll('[data-unit="'+i+'"]')
@@ -1486,7 +1495,7 @@ function selectMember(i){
  if(live&&i===0&&live.i===live.t.steps.length)return focusUnit(live.i)
  if(r&&r.history.some(x=>x.i===i)||live?.i===i&&!live.awaitPlan)return focusUnit(i)
  const a=(r?.t.steps||steps())[i]
- if(a)modal(E(a.role),'<p class="note">'+E(team().name)+' · '+(!i?'协调人':a.kind==='人工'?'人工审批':a.kind==='审核'?'审核':'执行')+'</p><p>'+E(a.job||'待定义')+'</p><div class="card">交付 · '+E(a.out||'待定义')+'</div><p class="note">运行到此节点后，点击成员可定位本轮执行记录。</p>')
+ if(a)modal(E(a.role),'<p class="note">'+E(team().name)+' · '+(!i?'协调人':a.kind==='人工'?'人工审批':a.kind==='审核'?'审核':'执行')+'</p><p>'+E(a.job||'待定义')+'</p><div class="card">交付 · '+E(a.out||'待定义')+'</div><p class="note">运行到此节点后，点击成员可定位本轮执行记录。</p>'+(!live?'<button class="wide primary" onclick="dlg.close();configureMember('+i+')">配置此节点</button>':''))
 }
 // A task tree displays observable runtime phases, not inferred model internals.
 const taskStates={pending:'待执行',running:'执行中',done:'已完成',waiting:'待审批',rework:'返工中',retry:'待复验',blocked:'受阻',stopped:'已停止'}
@@ -1587,7 +1596,7 @@ function unit13(r,i,j,x){
   if(t.preview)events+='<details data-step="'+r.id+'-'+j+'-'+E(t.ref)+'"><summary>查看查询响应摘要</summary><pre>'+E(t.preview)+'</pre></details>'
  }
  if(!x){
-  if(r.error)events+=eventLine('执行受阻',r.error,'reason')
+  if(r.error){events+=eventLine('执行受阻',r.error,'reason');if(a.toolRefs?.length)events+='<button class="link" onclick="reauthMcpNode()">重新连接本节点工具</button>'}
   else if(a.kind!=='人工')events+=eventLine('当前状态',(r.offline?'离线演示 · ':'')+'等待「'+a.out+'」产出')
   else {const doc=r.valid.filter(v=>r.t.steps[v.i]?.kind==='执行').at(-1);events+='<div class="runPaper">'+E(doc?.output||r.text)+'</div>'}
  }else{
@@ -1614,7 +1623,6 @@ function paint13(force=false){
  paintRail()
  $('counter').textContent=live?(live.awaitPlan?'待派工':live.error?'暂停':phaseAt(live).role+' · '+(live.i+1)+' / '+(live.t.steps.length+1)):rs.at(-1)?.status||''
  for(const id of ['fresh','switchTeam','mode13','example','modelBtn','new15','export15'])$(id).disabled=!!live
- $('mcpBtn').disabled=!!live&&!live.error
  $('send').textContent=live?'停止':'发送 ↑'
  $('chat').placeholder=live?'团队正在执行，可先写下下一条需求…':rs.length?'继续补充需求，团队将重新执行…':'把需求发给团队，说明希望交付什么…'
  $('attention').innerHTML=!live?'':live.awaitPlan?'<div class="row"><b class="space">确认计划</b><button onclick="authorize13(false)">取消</button><button class="primary" onclick="authorize13(true)">批准派工</button></div>':live.error?'<button class="primary" onclick="retry13()">重试当前步骤</button>':phaseAt(live).kind==='人工'?'<div class="row"><b class="space">待人工审批</b><button onclick="approveRun(false)">拒绝</button><button class="primary" onclick="approveRun(true)">批准并继续</button></div>':''
@@ -1625,14 +1633,26 @@ async function sendChat(offline){
  if(live){endRun(live,'已停止');return}
  if(offline){if(unchangedDemo(team()))start13(true,'');return}
  if(!$('chat').value.trim())return $('chat').focus()
+ if(!ensureNodeTools())return
  const key=await vaultOp(readKey).catch(()=>'')
  if(live||dlg.open)return
  if(!key)return settings13(true)
  start13(false,key)
 }
+function ensureNodeTools(){
+ const missing=steps().findIndex(a=>a.mcpRequired==='promptwatch'&&!a.toolRefs?.some(ref=>library.servers.some(m=>{
+  if(m.endpoint!==PW_MCP||!m.consent||!ref.startsWith(m.name+'/'))return false
+  const name=ref.slice(m.name.length+1),set=a.mcpRole==='visibility'?PW_VIS:PW_COMP
+  return set.has(pwName(name))&&m.catalog?.some(t=>t.name===name)
+ })))
+ if(missing<0)return true
+ $('attention').innerHTML='<div class="row"><b class="space">'+E(steps()[missing].role)+' 缺少必需的查询工具</b><button onclick="configureMember('+missing+')">配置节点</button></div>'
+ return false
+}
 function start13(offline,key){
  if(live||!check(false))return
- const t=team(),room=room13();if(!offline&&t.steps.some(a=>a.mcpRequired&&!a.toolRefs?.length)){ $('attention').innerHTML='<div class="row"><b class="space">请先连接并绑定 GEO 数据源</b><button onclick="openPromptwatch()">连接 Promptwatch</button></div>';return }
+ if(!offline&&!ensureNodeTools())return
+ const t=team(),room=room13();
  const text=offline?scenarios[t.demo].task:$('chat').value.trim()
  if(!text||/sk-[\w-]{12,}/.test(text))return $('attention').textContent='请填写不含密钥的任务需求。'
  const prev=room.runs.at(-1)
