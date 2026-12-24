@@ -9,7 +9,8 @@ An interactive demonstration of configurable agent teams for end-to-end delivery
 - Four ready-to-run team templates, including a GEO optimization team.
 - Offline demonstrations, real model-backed execution, and read-only MCP connections with user-provided credentials.
 - Team configuration export. The demo does not contain credentials or private project data.
+- The software delivery template runs on a TypeScript backend using LangChain.js and LangGraph.js, with database-backed step checkpoints, task dependencies, review/rework and explicit human gates. Other templates retain the original browser runtime.
 
-The browser interface is hosted on GitHub Pages. Live model requests and the supported MCP relay use an independently hosted backend. Credentials and team settings stay in the current browser's origin; the backend forwards only the required requests. Live calls may incur charges on your accounts. Do not submit confidential data.
+The browser interface is hosted on GitHub Pages. The independently hosted backend uses D1 to retain software-team run snapshots for 24-hour resumption. The browser dispatches each next station; closing the page does not start further work. Model and MCP credentials are kept in the browser and supplied for authorized requests, not stored in run checkpoints. Live calls may incur charges on your accounts. Do not submit confidential data.
 
 The repository contains the public demo frontend, not the private development repository or the backend source.
