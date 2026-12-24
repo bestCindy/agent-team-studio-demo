@@ -1,5 +1,7 @@
 # Agent Team Studio — Demo
 
+将现实团队的角色、专业能力、任务依赖、协作规则和交付标准抽象为可配置的 Agent Team，实现从需求到成果的端到端交付。
+
 **Build Teams, Deliver Outcomes.**
 
 An interactive demonstration of configurable agent teams for end-to-end delivery. Design roles, skills, MCP bindings, acceptance criteria, handoffs, review loops, and human approval gates.
