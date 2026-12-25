@@ -953,7 +953,7 @@ dialog .card{font-size:14px}
 <div id="attention" role="status" aria-live="polite"></div>
 <div id="composer">
 <textarea rows="2" id="chat" maxlength="3000" aria-label="向团队提出需求" placeholder="把需求发给团队，说明希望交付什么…"></textarea>
-<div class="row"><button onclick="settings13()" id="modelBtn">模型设置</button><button id="example" onclick="fillExample()">填入示例</button><button id="offlineSend" onclick="sendChat(true)" hidden>离线演示</button><div class="space"></div><button id="send" class="primary" onclick="sendChat(false)">发送 ↑</button></div>
+<div class="row"><button onclick="settings13()" id="modelBtn">模型设置</button><button id="example" onclick="fillExample()">填入示例</button><button id="offlineSend" onclick="sendChat(true)" hidden>预设演示</button><div class="space"></div><button id="send" class="primary" onclick="sendChat(false)">发送 ↑</button></div>
 </div>
 <div id="charge"></div>
 </div>
@@ -1125,10 +1125,10 @@ const scenarios=[
  ['核对英文稿和审核结论，决定是否交付。','运营负责人确认本轮稿件','本次点击的批准或拒绝记录',''],
  ['整理交接说明，保留已批稿件原文。','交接说明与已批稿件一致，未对外发送','审批节点与核对表','你是交付专员。已批准的英文稿由系统原样附上，不重写。仅用中文列出交付对象、适用时间、关键限制与发送前待办。明确尚未发送。']
  ]},
- {task:'Agent Team Studio 仓库改进｜审查任务调度器（studio.html 中的 taskReady）与 scripts/task-scheduler-test.mjs。确保下游 Task 只有在依赖全部 done 时才可执行；pending、running、error、blocked 和 skipped 均不能视作完成。检查已有测试并提出必要的回归测试补丁草案。仅交付设计、代码建议、静态验证和 PR 说明文档。禁止写入 GitHub、创建分支、Commit、PR 或 push；没有真实查询或执行证据就明确标注。',goal:'Agent Team Studio · GitHub 只读审查、回归测试补丁草案与交付说明',
+ {task:'Agent Team Studio 仓库改进｜审查任务调度器（worker/delivery.mjs 中的 taskReady）与 scripts/task-scheduler-test.mjs。确保下游 Task 只有在依赖全部 done 时才可执行；pending、running、error、blocked 和 skipped 均不能视作完成。检查已有测试并提出必要的回归测试补丁草案。仅交付设计、代码建议、静态验证和 PR 说明文档。禁止写入 GitHub、创建分支、Commit、PR 或 push；没有真实查询或执行证据就明确标注。',goal:'Agent Team Studio · GitHub 只读审查、回归测试补丁草案与交付说明',
  roles:[
  ['明确 Agent Team Studio 的改进范围，规划源码调查、建议、复核和交付。','目标、影响范围、验收标准及只读边界明确','任务依赖与状态要求','你是 Team Manager / 方案设计师。制定任务规划，只针对用户授权的 Agent Team Studio 仓库，先阅读实际源码，再判断是否需要改动。保持现有调度逻辑和并发规则。规划回归验证。不得修改任何远端或声称已经读取仓库。'],
- ['读取指定 GitHub 仓库的实际调度源码及测试，提出最小补丁或测试草案。','基于实际文件来源；只有所有依赖 done 才可调度；不写入仓库','实际 GitHub 查询记录、文件路径与补丁说明','你是开发工程师。通过本节点绑定的 GitHub 只读 MCP 获取 studio.html、scripts/task-scheduler-test.mjs 或用户指定实际文件；优先读取目录、提交标识和相关文件。只提出最小测试补丁草案；已有覆盖则如实报告，不重复添加。对完成、未完成及异常状态给出断言，不执行或写入。缺少源码证据时 blocked。不得编造文件、Commit SHA 或测试结果。'],
+ ['读取指定 GitHub 仓库的实际调度源码及测试，提出最小补丁或测试草案。','基于实际文件来源；只有所有依赖 done 才可调度；不写入仓库','实际 GitHub 查询记录、文件路径与补丁说明','你是开发工程师。通过本节点绑定的 GitHub 只读 MCP 获取 worker/delivery.mjs、scripts/task-scheduler-test.mjs 或用户指定实际文件；优先读取目录、提交标识和相关文件。只提出最小测试补丁草案；已有覆盖则如实报告，不重复添加。对完成、未完成及异常状态给出断言，不执行或写入。缺少源码证据时 blocked。不得编造文件、Commit SHA 或测试结果。'],
  ['独立核对开发产物和原始状态契约。','测试覆盖 done、pending、running、error、blocked、skipped；无已知阻塞缺陷','具体测试断言与遗漏项','你是代码评审员。根据上游的实际源码引用和提议，独立核对就绪判断及依赖状态。若未覆盖 skipped 或错误地认为其等于 done，退回开发，要求完整修订。只做静态评审，不声称查询或执行过未发生的操作。'],
  ['静态推演测试用例，核对重试与依赖屏障。','每项输入状态及预期均可核对，并明确测试未执行','测试矩阵、预期输出、待执行命令','你是测试工程师。验证所有依赖 done 时可执行；任一 pending/running/error/blocked/skipped 时不可执行；没有依赖时可执行；已完成 Task 不重复执行。依据实际草案给出预期；未实际运行命令必须标注未执行。'],
  ['审阅补丁草案与验证证据，仅批准本次文档交付。','研发负责人确认仅交付草案，不允许写入仓库','本次人工批准记录',''],
@@ -1181,6 +1181,14 @@ function softwareTemplateFingerprint(t){
 }
 function installDemos(){
  for(let i=0;i<teams.length;i++){const t=teams[i];if(t.demo!==1||t.demoRevision===2)continue;if(softwareTemplateFingerprint(t)==='ccfbec7a')teams[i]=preset(1);else{delete t.demo;t.name+=' · 已保留旧配置'}}
+ // The scheduler moved out of the browser. Update only unchanged template fields.
+ const software=preset(1)
+ for(const t of teams){
+  if(t.demo!==1||t.demoRevision!==2)continue
+  if(t.task===software.task.replace('worker/delivery.mjs 中的 taskReady','studio.html 中的 taskReady'))t.task=software.task
+  const developer=t.steps?.[1],original=software.steps[1]
+  if(developer?.role===original.role&&developer.prompt===original.prompt.replace('获取 worker/delivery.mjs、','获取 studio.html、'))developer.prompt=original.prompt
+ }
  const addGeo=!teams.some(t=>t.demo===3)
  for(const n of [0,1,2,3]){
   if(teams.some(t=>t.demo===n))continue
@@ -1387,7 +1395,7 @@ function removeStep(){
 const dlg=$('dlg');function modal(title,html){dlg.innerHTML='<div class="row"><h2 style="margin:0">'+title+'</h2><i class="space"></i><button class="link" onclick="dlg.close()">关闭 ×</button></div><hr>'+html;initKey();if(!dlg.open)dlg.showModal();dlg.scrollTop=0;settleForm()}
 function newTeam(){modal('创建团队','<button class="wide" onclick="aiForm(&quot;team&quot;)">用自然语言生成团队 ↗</button><hr><label for="nameT">团队名称</label><input id="nameT" placeholder="例如：品牌内容组"><label for="tpl">从模板开始</label><select id="tpl"><option>多语言营销团队</option><option>软件交付团队</option><option>机票运营团队</option><option>GEO 优化团队</option><option>空白团队</option></select><hr><button class="wide primary" onclick="create()">创建并编辑</button>')}
 function create(){let n=$('nameT').value.trim(),j=$('tpl').selectedIndex;if(!n)return $('nameT').focus();let t=j<4?preset(j):mk([n,'需求说明','','',[['Team Manager','澄清需求、拆分任务并为成员制定可验收的任务计划。','任务计划','明确目标、范围、各成员的任务及可核验的交付标准。','','']]]);t.name=n;if(j===4){Object.assign(t.steps[0],{prompt:'理解用户需求，识别缺失材料，拆分具体任务，按已配置的团队角色分派。不得改变交付标准或审批规则。',proof:'可核对的需求摘要和各成员任务清单。'})}k=teams.push(t)-1;idx=0;dlg.close();if(document.body.classList.contains('chatMode'))toggleMode();closeEdit();draw();tab(j===4?0:1);document.querySelector(".goals").open=true}
-function check(show=true){let t=team(),s=t.steps,errs=[];if(!t.goal.trim()||!t.input.trim())errs.push('请补全团队输入与交付目标');s.forEach((a,i)=>{if(['job','role','gate','out'].some(p=>!a[p].trim()))errs.push('步骤 '+(i+1)+' 缺少名称、职责、产物或通过标准');});errs.push(...routeErrors(t));if(show||errs.length)modal(errs.length?'配置需补充':'基础校验通过','<div class="card">'+(errs.join('<br>')||'✓ 目标和输入已填写<br>✓ 各步骤已定义职责、产物与验收标准<br>✓ 可选协作规则与审批路径有效')+'</div><p class="note">仅检查配置结构。未验证权限、工具可用性或真实交付质量。</p>');return !errs.length}
+function check(show=true){let t=team(),s=t.steps,errs=[];if(s.length>16)errs.push('每个团队最多 16 个角色');if(!t.goal.trim()||!t.input.trim())errs.push('请补全团队输入与交付目标');s.forEach((a,i)=>{if(['job','role','gate','out'].some(p=>!a[p].trim()))errs.push('步骤 '+(i+1)+' 缺少名称、职责、产物或通过标准');});errs.push(...routeErrors(t));if(show||errs.length)modal(errs.length?'配置需补充':'基础校验通过','<div class="card">'+(errs.join('<br>')||'✓ 目标和输入已填写<br>✓ 各步骤已定义职责、产物与验收标准<br>✓ 可选协作规则与审批路径有效')+'</div><p class="note">仅检查配置结构。未验证权限、工具可用性或真实交付质量。</p>');return !errs.length}
 let pos,tries,mode,simNode,simRun;
 function test(){if(!check(false))return;modal('模拟交付','<span class="tag">本地模拟 · 无真实调用</span><label>测试需求</label><textarea rows="3" id="task">'+E(team().task)+'</textarea><label>执行场景</label><select id="mode"><option value="ok">正常交付</option><option value="once">首次未通过</option><option value="loop">连续未通过</option><option value="blocked">执行受阻</option><option value="missing">最终核验缺少证据</option></select><label>异常发生节点</label><select id="simNode">'+steps().map((a,i)=>'<option value="'+i+'" '+(i===idx?'selected':'')+'>'+E(routeName(team(),i))+'</option>').join('')+'</select><p class="note">按所配置的规则演练各节点实际去向。模拟不代表真实业务验收。</p><button class="primary wide" onclick="start()">▷ 开始演练</button>')}
 function start(){if(!$('task').value.trim())return $('task').focus();team().task=$('task').value;save();mode=$('mode').value;simNode=+$('simNode').value;visits=[];historySteps=[];pos=tries=0;simRun={t:team(),rework:0};modal('交付记录 · 模拟','<div class="card">'+E(team().task)+'</div><div id="log"></div><div id="act"></div>');next()}
@@ -1764,7 +1772,7 @@ function aiForm(mode='agent',text=''){
  modal(run?'试运行 · '+E(steps()[idx].role):'AI 创建', (run?'':`<select aria-label="创建类型" id="aimode"><option value="agent">单个 Agent</option><option value="team" ${mode==='team'?'selected':''}>整个 Agent Team</option></select>`)+
  `${clipLine('<label for="wish">'+(run?'输入测试材料':'希望它完成什么工作？')+'</label>','wish',false)}<textarea id="wish" rows="4" maxlength="${run?8500:2500}" placeholder="${run?'粘贴要处理的文字':'例如，创建一个内容团队，写稿后核对事实。不通过则退回作者，最后由我审批。'}">${E(text)}</textarea>
  ${keyPanel()}
- <p class="note">使用模型服务（api.deepseek.com）账户计费，密钥经本站后端转发。将发送${run?'本节点的职责、提示词、标准和测试材料，不调用外部工具':'需求和能力库中的技能、工具名称，不发送技能正文'}。需求、任务及交付记录会保存在当前浏览器，可用「新对话」清除；关闭页面不会继续运行。请勿填写公司敏感信息。</p>
+ <p class="note">使用模型服务（api.deepseek.com）账户计费，密钥经本站后端转发。将发送${run?'本节点的职责、提示词、标准和测试材料，不调用外部工具':'需求和能力库中的技能、工具名称，不发送技能正文'}。团队运行记录会保存在本机和服务端，服务端检查点 24 小时内可恢复。「新对话」只清除本机记录。请勿填写公司敏感信息。</p>
  <p id="aiError" role="alert" class="danger"></p><button class="primary wide" id="askDS" onclick="generateDS(${run})">${run?'开始文字试运行':'生成草稿'}</button>`)
  if(!touchLayout.matches)$('wish').focus()
 }
@@ -1792,209 +1800,19 @@ async function generateDS(run){
 }
 function acceptDraft(){if(!pendingDraft)return;k=teams.push(pendingDraft)-1;idx=0;report=null;dlg.close();if(document.body.classList.contains('chatMode'))toggleMode();draw();choose(0)}
 
-const sampleRuns=[
-[
-'AMS → CDG · 单程经济舱 · 含税 €199 起。预订截止 2027-03-31，出行 2027-04-01 至 04-30，座位有限。不可承诺退款及行李权益。',
-'Subject: Paris in April, from €199\n\nBody: Fly one-way from Amsterdam (AMS) to Paris (CDG) in economy from €199, taxes included. Book by March 31, 2027 for travel April 1–30, 2027. Seats are limited.\n\nCTA: Explore flights',
-'✓ 方向 AMS → CDG\n✓ 单程经济舱，€199 起，含税\n✓ 预订截止日和出行区间与简报一致\n✓ 包含库存限制，无额外承诺',
-'','运营交接：邮件与核对表已备齐。发送前需确认落地页和实时库存。本次仅交付草稿。','英文稿、事实核对表与本次审批记录齐全。'],
-[
-'只读演示：Agent Team Studio 任务调度；参考 studio.html 的 taskReady 与 scripts/task-scheduler-test.mjs。验证所有依赖都完成才允许下游任务执行。只交付补充测试建议，不改仓库。',
-'建议在已有调度器回归测试中追加断言（未执行）：\nconst graph = [{id:"child",node:1,dependencies:["parent"]}];\nfor (const status of ["pending","running","error","blocked","skipped"]) {\n  assert.equal(taskReady(graph,{parent:{status}},1).length,0);\n}\nassert.equal(taskReady(graph,{parent:{status:"done"}},1).length,1);\nassert.equal(taskReady(graph,{parent:{status:"done"},child:{status:"done"}},1).length,0);\n先确认已有用例未覆盖这些状态，再决定是否添加；不修改调度器逻辑。',
-'静态评审：正例要求 parent=done；反例逐项验证 pending、running、error、blocked、skipped；child 已完成时不得重新调度。草案不需要改变生产逻辑。',
-'验证矩阵（静态推演，未执行）\nparent=done → child 可调度\nparent=pending/running/error/blocked/skipped → child 不可调度\nchild=done → 不重复调度\n待在本地执行 node scripts/task-scheduler-test.mjs，并复核已有覆盖。','',
-'PR 说明草稿 · 补充 Task 依赖状态回归验证\n建议文件：scripts/task-scheduler-test.mjs。范围：调度器依赖屏障，优先补齐缺失的断言。风险：重复用例；实施前先核对现有覆盖。验证：本地运行回归测试。仅交付草案；未读取实时 GitHub 仓库、未运行测试、未创建 PR、未提交或 push。',
-'最终核验：设计、补丁建议、静态验证与人工批准齐全。离线样例；没有发生 GitHub 写入。']]
-sampleRuns.push([
- '同一站点，按周去重用户。上周访问 / 下单 / 支付为 10,000 / 1,200 / 360，本周为 12,000 / 1,200 / 300。按三段转化复核，再制定行动。暂缺渠道、设备和错误分布。',
- '访问人数 +2,000（+20%），下单持平，支付人数 −60（−16.67%）。\n访问 → 下单：1,200 / 10,000 = 12% → 1,200 / 12,000 = 10%，下降 2 个百分点。\n下单 → 支付：360 / 1,200 = 30% → 300 / 1,200 = 25%，下降 5 个百分点。\n访问 → 支付：360 / 10,000 = 3.6% → 300 / 12,000 = 2.5%，下降 1.1 个百分点。\n流量增加未带来更多下单用户，下单不变时支付转化下降对应少 60 人。业务原因仍待验证。',
- '已独立复算。下单率 12% → 10%，支付率 30% → 25%，总转化率 3.6% → 2.5%。三段分别下降 2、5、1.1 个百分点。1,200 × (30% − 25%) = 60 人，与原始差值一致。',
- 'P0 · 支付运营下周一按设备与支付方式对比两周失败码和支付率，验证是否集中在某一渠道；关注重复扣款。\nP1 · 增长运营下周三按来源分层，对比同渠道两周下单率并按上周流量结构重算，验证流量结构变化；关注支付人数。\n若组间差异不能解释整体变化，则继续排查其他因素。',
- '',
- '机票运营周报｜访问增长 20%，支付人数却从 360 降至 300（−16.67%）。\n新增访问未带来更多下单，下单人数仍为 1,200。访问到下单 12% → 10%，下单到支付 30% → 25%，整体转化 3.6% → 2.5%，下降 1.1 个百分点。\n原因待验证。下周一支付运营优先对比设备、支付方式及失败码；周三增长运营复核各渠道流量占比与下单率。',
- '核对完成：三段漏斗与原始人数一致，区分了事实和假设。行动清单已经人工确认，周报仅为草稿。'
-])
-
-sampleRuns.push([
- '确认演示站点 example.com，比较两个连续 30 天窗口；产物为 GEO 基线、竞品缺口及优化优先级。',
- '示例基线：可见度由 18% 升至 24%，提高 6 个百分点；监测问答提及 29/120（24.17%）。两种指标不应混为一谈。',
- '虚构竞品：A 35%、B 29%。「欧洲廉价航班」缺少本站引用；「航班改签政策」存在竞品引用。建议验证目标页面覆盖情况。',
- '复核通过：24% − 18% = 6 个百分点，相对增长 33.33%；29/120 = 24.17%，指标定义不同。数据为虚构演示。',
- 'P0 · 内容负责人补齐「欧洲廉价航班」高意图页面及证据来源；两周后按相同提示词、模型和地域检查引用率。\nP1 · 产品内容团队核对改签政策页面的有效日期及结构化信息，对照前期提及与引用变化。不得承诺提升。',
- '',
- 'GEO 优化报告（虚构演示）\n基线：18% → 24%（+6 个百分点），竞品 A 35%、B 29%。\n优先补齐航班价格及改签政策相关高意图内容，保持监测口径不变并对照评估。\n限制：本次并未查询实际项目，也未修改网站。',
- '最终核验：数据口径、竞品缺口、行动清单和人工审批齐全；仅为离线示例，非真实监测报告。'
-])
-
 let live=null,lastDelivery=null
 function unchangedDemo(t){
  if(!scenarios[t.demo])return false
  const original=preset(t.demo)
- const canonical=v=>v.steps.map(({rules,rulesEnabled,managerFinalGate,managerFinalPrompt,...a},i)=>({...a,managerFinalGate:managerFinalGate||'',managerFinalPrompt:managerFinalPrompt||'',...([1,3].includes(t.demo)?{toolRefs:[]}:{}),routing:['pass','reject','blocked'].map(e=>routeFor(v,i,e)),retryLimit:retryCap(v,i)}))
+ const canonical=v=>v.steps.map((a,i)=>[
+  a.role,a.kind,a.job,a.out,a.gate,a.proof||'',a.prompt||'',a.skillNames||[],[1,3].includes(t.demo)?[]:a.toolRefs||[],
+  a.mcpRequired||'',a.mcpRole||'',!!a.parallelWithNext,a.managerFinalGate||'',a.managerFinalPrompt||'',
+  ...['pass','reject','blocked'].map(e=>routeFor(v,i,e)),retryCap(v,i)
+ ])
  return original.goal===t.goal&&original.input===t.input&&JSON.stringify(canonical(original))===JSON.stringify(canonical(t))
 }
 function runForm(){toggleMode()}
-function dispatchPlan(r,first){
- const base=r.base||r.t
- r.base=base
- const legacy={...base,steps:base.steps.map(({rules,...a})=>a)}
- const routingUnchanged=base.steps.every((a,i)=>['pass','reject','blocked'].every(e=>routeFor(base,i,e)===routeFor(legacy,i,e))&&retryCap(base,i)===retryCap(legacy,i))
- const sw=base.demo===1&&!base.steps.some(a=>a.parallelWithNext)&&routingUnchanged&&base.steps.length===6&&base.steps.every((a,i)=>a.role===seed[1][4][i][0]&&a.kind===['执行','执行','审核','审核','人工','执行'][i])&&base.steps[2].back===1&&base.steps[3].back===1
- const high=sw&&(r.offline||!['low','medium'].includes(first.risk)||first.size==='large'||/支付|权限|鉴权|迁移|高风险|生产环境|隐私/.test(r.text))
- const sequence=structuredClone(base.steps),sourceIds=base.steps.map((_,i)=>'s'+(i+1))
- if(sw){
-  if(high){
-   sourceIds.splice(1,0,'s-arch');sequence.splice(1,0,{role:'架构评审员',kind:'审核',job:'核对方案边界、数据约束及验收覆盖',prompt:'独立评审方案。仅有实质性设计缺陷时退回方案设计师，写明具体问题。',out:'架构评审意见',proof:'原需求与方案逐项对应',gate:'接口与边界一致，可实施',back:0,skillNames:[],toolRefs:[],arch:true})
-   for(const a of sequence.slice(2))if(a.back>0)a.back++
-  }else {sequence.splice(2,1);sourceIds.splice(2,1)}
- }
- const nextT={...base,steps:sequence}
- const plan=sequence.map((a,i)=>({id:i,after:sequence.map((_,j)=>j).filter(j=>j<i&&routeFor(nextT,j,'pass')===i),pass:routeFor(nextT,i,'pass'),reject:Number.isInteger(routeFor(nextT,i,'reject'))?routeFor(nextT,i,'reject'):null,onReject:routeFor(nextT,i,'reject'),onBlocked:routeFor(nextT,i,'blocked'),task:(Array.isArray(first.assignments)&&first.assignments.find(v=>v?.role===a.role&&typeof v.task==="string"&&v.task.trim())?.task.slice(0,250))||a.job,done:a.gate}))
- if(r.taskScheduler){
-  const graph=buildTaskGraph(nextT,base,sourceIds,first,r.offline,plan)
-  r.planVersion=(r.planVersion||0)+1
-  r.taskGraph=graph
-  r.taskState=Object.fromEntries(graph.map(q=>[q.id,{status:'pending',attempts:0}]))
-  r.artifacts??=[]
- }
- r.t=nextT;r.plan=plan
- r.policy=sw?(high?(r.offline?'演示强制完整评审':'高风险、大范围或未定级 · 双评审'):'常规改动 · 保留设计与验证，跳过独立评审'):'按团队交接规则'
- r.sw=sw
- r.awaitPlan=sequence.length>1
-}
-// The approved Team defines station barriers; a run owns its own task DAG.
-const TASK_LIMIT=32, TASK_CONCURRENCY=2
-function buildTaskGraph(t,base,sourceIds,first,offline,plan){
- const n=t.steps.length,graph=[],seen=new Set(),byNode=new Map()
- const string=(v,limit)=>typeof v==='string'&&v.trim()&&v.trim().length<=limit?v.trim():''
- const fixed=(i,id,title,task,deliverable,gate)=>({id,node:i,agent:'s'+(i+1),title,task,input:i===0?t.input:'已通过的上游产物',deliverable,criteria:[gate],dependencies:[],system:true})
- const originalIds=base.steps.map((_,i)=>'s'+(i+1))
- let proposed=first.tasks
- if(offline){
-  proposed=base.steps.flatMap((a,i)=>{
-   if(i===0||a.kind==='人工')return []
-   if(base.demo===2&&i===1)return [
-    {id:'counts',nodeId:'s2',title:'计算人数变化',task:'计算访问、下单及支付人数的绝对变化和相对变化。',input:'两周原始人数',deliverable:'人数变化表',acceptanceCriteria:['绝对变化和相对变化计算正确'],dependencies:[]},
-    {id:'rates',nodeId:'s2',title:'复算转化率',task:'计算三段转化率并区分百分比与百分点。',input:'两周原始人数',deliverable:'转化率对比表',acceptanceCriteria:['三段转化率可复算'],dependencies:[]}]
-   return [{id:'work-'+i,nodeId:originalIds[i],title:a.out,task:a.job,input:'上游已通过的交付',deliverable:a.out,acceptanceCriteria:[a.gate],dependencies:[]}]
-  })
- }
- if(!Array.isArray(proposed)||proposed.length>TASK_LIMIT)throw Error('任务计划缺少有效 Task 清单，请重试 Team Manager。')
- for(const q of proposed){
-  const id=string(q?.id,24),nodeId=q?.nodeId,original=originalIds.indexOf(nodeId)
-  if(!/^[a-zA-Z0-9_-]+$/.test(id)||id.startsWith('sys-')||seen.has(id)||original<1||base.steps[original].kind==='人工')throw Error('任务 ID 重复或负责人无效，请重新规划。')
-  seen.add(id)
-  // The reviewed software risk policy may remove one specialist station.
-  const i=sourceIds.indexOf(nodeId)
-  const title=string(q.title,80),task=string(q.task,400),input=string(q.input,200),deliverable=string(q.deliverable,120)
-  const criteria=Array.isArray(q.acceptanceCriteria)&&q.acceptanceCriteria.length<=4?q.acceptanceCriteria.map(x=>string(x,200)):[]
-  const deps=q.dependencies
-  if(!title||!task||!input||!deliverable||!criteria.length||criteria.some(x=>!x)||!Array.isArray(deps)||deps.some(x=>typeof x!=='string'||x===id)||new Set(deps).size!==deps.length)throw Error('任务缺少职责、输入、交付物、验收或依赖，请重新规划。')
-  const item={id,node:i,agent:nodeId,title,task,input,deliverable,criteria,dependencies:deps,removed:i<0}
-  if(!byNode.has(i))byNode.set(i,[])
-  byNode.get(i).push(item)
- }
- const all=Array.from(byNode.values()).flat(),map=new Map(all.map(q=>[q.id,q]))
- for(const task of all)for(const dep of task.dependencies){
-  const other=map.get(dep)
-  if(!other||other.agent!==task.agent)throw Error('Task 依赖必须指向同一站点的有效任务；跨站依赖由 Team 交接规则负责。')
- }
- // Validate every local DAG, including removed tasks, before approving anything.
- const ordered=new Set()
- while(ordered.size<all.length){
-  const next=all.filter(q=>!ordered.has(q.id)&&q.dependencies.every(id=>ordered.has(id)))
-  if(!next.length)throw Error('任务依赖存在循环，请重新规划。')
-  next.forEach(q=>ordered.add(q.id))
- }
- graph.push(fixed(0,'sys-manager','澄清需求与制定计划',plan[0].task,t.steps[0].out,t.steps[0].gate))
- for(let i=1;i<n;i++){
-  const a=t.steps[i],items=byNode.get(i)||[]
-  if(a.kind==='人工'||a.arch){graph.push(fixed(i,'sys-node-'+i,a.kind==='人工'?'人工批准':a.out,a.job,a.out,a.gate));continue}
-  if(!items.length||items.length>(a.kind==='审核'?1:2))throw Error(a.role+' 的任务数量不符合要求（执行 1–2 个，审核 1 个）。')
-  graph.push(...items.map(({removed,...q})=>q))
- }
- graph.push(fixed(n,'sys-final','最终交付验收','核对已通过的任务、产物与审批证据','最终验收结论',managerFinalGate(t)))
- return graph
-}
-function taskReady(graph,state,node){
- return graph.filter(q=>q.node===node&&['pending','error','retry'].includes(state[q.id]?.status||'pending')&&q.dependencies.every(id=>state[id]?.status==='done'))
-}
-function taskArtifact(r,q,x,tools=[],attempt=1){
- const status=x.decision==='pass'?'done':x.decision==='reject'?'retry':'blocked'
- const record={artifactId:(r.planVersion||1)+':'+q.id+':'+attempt,taskId:q.id,node:q.node,title:q.title,deliverable:q.deliverable,output:x.output.trim(),evidence:x.evidence.trim(),decision:x.decision,feedback:typeof x.feedback==='string'?x.feedback:'',issue:x.issue,tools,attempt,planVersion:r.planVersion||1,createdAt:new Date().toISOString()}
- r.artifacts??=[]
- r.artifacts.push(record)
- r.taskState[q.id]={status,attempts:attempt,artifact:record.artifactId}
- return record
-}
 function taskResult(r,id){const ref=r.taskState?.[id]?.artifact;return ref?r.artifacts?.find(x=>x.artifactId===ref):null}
-function invalidateTaskGraph(r,to){
- if(!r.taskGraph)return
- for(const q of r.taskGraph)if(q.node>=to){
-  const old=r.taskState[q.id]
-  r.taskState[q.id]={status:old?.attempts?'retry':'pending',attempts:old?.attempts||0}
- }
-}
-function validateTaskResult(x){
- if(!['pass','reject','blocked'].includes(x?.decision)||typeof x.output!=='string'||!x.output.trim()||typeof x.evidence!=='string'||!x.evidence.trim())throw Error('Task 返回缺少有效产物、证据或结论，请重试。')
- return x
-}
-function taskStageResult(r,node){
- const tasks=r.taskGraph.filter(q=>q.node===node),results=tasks.map(q=>taskResult(r,q.id)).filter(Boolean)
- const bad=results.find(x=>x.decision!=='pass')
- if(!bad&&(results.length!==tasks.length||!tasks.every(q=>r.taskState[q.id]?.status==='done')))return null
- const joined=(key)=>results.length===1?results[0][key]:results.map(x=>'### '+x.title+'\n'+x[key]).join('\n\n')
- return {decision:bad?.decision||'pass',output:joined('output'),evidence:joined('evidence'),feedback:bad?.feedback||'',issue:bad?.issue,taskArtifacts:results.map(x=>x.artifactId),tools:results.flatMap(x=>x.tools||[])}
-}
-async function runTaskNode(r,invoke=requestStep,changed=()=>{},node=r.i,concurrency=TASK_CONCURRENCY){
- const a=r.t.steps[node],tasks=r.taskGraph.filter(q=>q.node===node)
- if(!tasks.length)throw Error('当前节点没有已批准的 Task。')
- for(;;){
-  if(r.control?.signal.aborted)throw Error('运行已停止')
-  const result=taskStageResult(r,node)
-  if(result)return result
-  const ready=taskReady(r.taskGraph,r.taskState,node).slice(0,a.toolRefs?.length||a.mcpRequired?1:concurrency)
-  if(!ready.length)throw Error('没有可执行 Task，请检查依赖和状态。')
-  const batch=ready.map(async q=>{
-   const attempt=(r.taskState[q.id]?.attempts||0)+1
-   r.taskState[q.id]={status:'running',attempts:attempt}
-   const child={...r,i:node,activeTask:q,activeToolEvents:[],requests:0,mcpCount:r.mcpCount||0}
-   const priorMcp=child.mcpCount
-   try{
-    const pending=invoke(child)
-    if(a.toolRefs?.length)r.activeToolEvents=child.activeToolEvents
-    changed()
-    const x=validateTaskResult(await pending)
-    if(r.control?.signal.aborted)return
-    taskArtifact(r,q,x,child.activeToolEvents||[],attempt)
-   }catch(e){
-    if(!r.control?.signal.aborted)r.taskState[q.id]={status:'error',attempts:attempt,error:String(e.message||e).slice(0,200)}
-    throw e
-   }finally{
-    r.requests=(r.requests||0)+(child.requests||0)
-    r.mcpCount=(r.mcpCount||0)+Math.max(0,(child.mcpCount||0)-priorMcp)
-    if(!child.key&&!r.offline)r.key=''
-    if(!r.control?.signal.aborted)changed()
-   }
-  })
-  const settled=await Promise.allSettled(batch)
-  const final=taskStageResult(r,node)
-  if(final)return final
-  const rejected=settled.find(v=>v.status==='rejected')
-  if(rejected)throw rejected.reason
- }
-}
-async function runParallelPair(r,invoke=requestStep,changed=()=>{}){
- const node=r.i
- if(!parallelPairAt(r.t,node))throw Error('并行组配置无效')
- r.parallelNodes=[node,node+1]
- try{
-  const settled=await Promise.allSettled([runTaskNode(r,invoke,changed,node,1),runTaskNode(r,invoke,changed,node+1,1)])
-  const bad=settled.find(x=>x.status==='rejected')
-  if(bad)throw bad.reason
-  return settled.map(x=>x.value)
- }finally{r.parallelNodes=[]}
-}
 function textRows(value){
  // Preserve clauses and actual content. Only split explicit newlines and strong Chinese punctuation.
  const lines=String(value||'待定义').split(/\r?\n|(?<=[。；])\s*/u).map(v=>v.trim()).filter(Boolean)
@@ -2015,9 +1833,7 @@ function planHTML(r){
 function authorize13(yes){
  const r=live
  if(!r?.awaitPlan||r.busy)return
- if(r.serverMode)return advanceRemote(r,yes?'approve':'reject')
- if(!yes)return endRun(r,'未批准派工')
- r.awaitPlan=false;r.approved=true;saveRunCheckpoint();advance(r)
+ return advanceRemote(r,yes?'approve':'reject')
 }
 
 function phaseAt(r){
@@ -2035,211 +1851,15 @@ function linkedReview(t,i){
  const review=routeFor(t,i,'pass')
  return i>0&&steps[i].kind==='执行'&&steps[review]?.kind==='审核'&&routeFor(t,review,'reject')===i?{dev:i,review}:null
 }
-function revisionContext(r){
- const pair=linkedReview(r.t,r.i)
- if(!pair)return undefined
- const history=r.history||[],rejected=history.filter(x=>x.i===pair.review&&x.decision==='reject'&&x.action==='return'&&x.target===r.t.steps[pair.dev].role).at(-1)
- if(!rejected)return undefined
- const round=history.filter(x=>x.i===pair.review).length+1
- const latest=r.valid?.[pair.dev]
- return {round,reviewer:r.t.steps[pair.review].role,author:r.t.steps[pair.dev].role,previousFeedback:(rejected.feedback||rejected.output).slice(0,900),previousEvidence:rejected.evidence.slice(0,500),...(latest?.taskArtifacts?.length?{resubmittedArtifactIds:latest.taskArtifacts}:{}),instruction:r.i===pair.review?'对上游最新修订版逐项复核上一轮意见；不得沿用上次结论。未解决继续 reject。':'根据上一轮评审意见修订完整产物，重新交回同一评审节点。'}
-}
-function contextFor(r){
- const a=phaseAt(r)
- const skills=library.skills.filter(x=>a.skillNames.includes(x.name)).map(x=>x.body).join('\n')
- const role={role:a.role,kind:a.kind,teamRole:!r.i||r.i===r.t.steps.length?'manager':'worker',phase:!r.i?'plan':r.i===r.t.steps.length?'final':'work',job:a.job,out:a.out,gate:a.gate,proof:a.proof,prompt:a.prompt,skills}
- if(r.interactive&&!r.i){role.roster=(r.base||r.t).steps.map((m,i)=>({nodeId:'s'+(i+1),role:m.role,kind:m.kind,responsibility:m.job,deliverable:m.out,gate:m.gate,parallelWithNext:!!m.parallelWithNext}));if(r.taskScheduler)role.taskPlanning=true}
- if(r.activeTask){
-  const q=r.activeTask
-  role.job=q.task;role.out=q.deliverable;role.gate=q.criteria.join('\n')
-  role.nodeGate=a.gate
-  role.prompt=(a.prompt||'')+'\n当前仅执行已批准 Task：'+q.title+'。保留角色边界与整个站点的标准；只交付此 Task 的产物，不自行更改计划。'
- }
- const upstream=r.valid.filter(Boolean).map(({name,output,evidence,tools})=>({name,output,evidence,...(tools?.length?{queries:tools.map(t=>({tool:t.ref,result:t.preview?.slice(0,520)}))}:{})}))
- const q=r.activeTask
- const task=q?{id:q.id,title:q.title,input:q.input,deliverable:q.deliverable,acceptanceCriteria:q.criteria,dependencies:q.dependencies}:r.plan?.[r.i]
- const dependencyArtifacts=q?q.dependencies.map(id=>taskResult(r,id)).filter(Boolean).map(x=>({id:x.taskId,output:x.output,evidence:x.evidence})):undefined
- const finalRequirements=r.taskGraph&&r.i===r.t.steps.length?r.t.steps.filter((_,i)=>r.valid[i]).map(a=>({role:a.role,gate:a.gate})):undefined
- const text=JSON.stringify({goal:r.t.goal,brief:r.text,previous:r.context,upstream,revision:r.feedback,reviewRevision:revisionContext(r),task,dependencyArtifacts,finalRequirements})
- if(JSON.stringify({role,text}).length>17800)throw Error('交接材料过长，请缩短输入或技能说明后重新运行。')
- return {mode:'step',role,text}
-}
-function sampleStep(r){
- if(r.t.steps[r.i]?.arch)return {output:'依赖状态契约明确，只增加缺失的测试覆盖，不改动任务调度核心。仅静态审查。',decision:'pass',evidence:'离线示例：需求范围与状态验收矩阵。'}
- let i=r.sw&&r.i>1?r.i-1:r.i,output=sampleRuns[r.t.demo][i],bad=!r.rework
- if(r.t.demo===3){
-  if(bad&&i===1)output=output.replace('提高 6 个百分点','提高 6%')
-  if(bad&&i===3)return {decision:'reject',feedback:'请区分百分点与相对增长，并复核竞品范围。',output:'可见度差值单位错误。',evidence:'24% − 18% = 6 个百分点，并非增长 6%。'}
-  return {decision:'pass',output,evidence:'虚构离线演示｜'+(phaseAt(r).proof||'已核对示例材料')}
- }
- if(r.t.demo===2){
-  if(bad&&i===1)output=output.replace('下降 1.1 个百分点','下降 1.1%')
-  if(bad&&i===2)return {decision:'reject',feedback:'请改为下降 1.1 个百分点，并明确相对降幅。',output:'总转化率差值单位错误。',evidence:'3.6% − 2.5% = 1.1 个百分点，相对下降约 30.56%。'}
-  if(!bad&&i===1)output+='\n总转化率相对下降约 30.56%。'
-  return {decision:'pass',output,evidence:['两期均为同一站点、按用户去重','按访问、下单、支付人数重新计算','360 / 10000 = 3.6%，300 / 12000 = 2.5%','下单持平，优先复核支付环节','人工确认','采用已复核的数字与已批准的优先级','周报、漏斗表和行动清单齐全'][i]}
- }
- if(bad&&i===1)output=r.t.demo?output.replace(',"skipped"',''):output.replace(' Seats are limited.','')
- if(r.t.demo===1&&i===1&&!bad)output='修订版：补齐 skipped 依赖状态的反例，重新提交代码评审。\n'+output
- const currentDraft=r.t.demo===1&&i===2?r.valid?.[r.i-1]?.output:undefined
- const lacksSkipped=currentDraft===undefined?bad:!currentDraft.includes('"skipped"')
- if(i===2&&(r.t.demo===1?lacksSkipped:bad)){
-  const feedback=r.t.demo?'回归断言遗漏 skipped 状态，请补充该依赖不能通过的反例。':'文案遗漏库存限制，请添加 Seats are limited.'
-  return {decision:'reject',output:feedback,evidence:r.t.demo?'静态检查：状态数组缺少 "skipped"；skipped 不等于 done，必须有断言证明 child 不可调度。':'简报明确要求座位有限',feedback,...(r.t.demo===1?{issue:'implementation'}:{})}
- }
- if(r.t.demo===1&&i===2)return {decision:'pass',output:'复审通过：上一轮问题已修复。最新草案已包含 "skipped" 反例。\n'+output,evidence:'静态复验（离线）：skipped 与其他未完成状态均预期得到 0 个可调度 Task；仅 done 的依赖允许调度。未实际执行测试。'}
- return {decision:'pass',output,evidence:(r.t.demo===1?'离线示例（未查询 GitHub）｜':'')+(phaseAt(r).proof||'核验记录见上文')}
-}
-async function callModelStep(r,body){
- r.requests++
- const ctl=new AbortController(),stop=()=>ctl.abort(),timer=setTimeout(()=>ctl.abort(),105000)
- if(r.control.signal.aborted)stop();else r.control.signal.addEventListener('abort',stop,{once:true})
- try{
-  const res=await fetch(studioApi('/api/generate'),{credentials:'omit',method:'POST',headers:{'Content-Type':'application/json','X-DS-Key':r.key},body:JSON.stringify(body),signal:ctl.signal,redirect:'error',cache:'no-store'})
-  const data=await res.json().catch(()=>{throw Error('模型服务返回异常响应，请重试当前步骤。')})
-  if(!res.ok){if([401,402,403].includes(res.status))r.key='';throw Error(data.error||'服务请求失败')}
-  return data.result
- }catch(e){if(ctl.signal.aborted&&!r.control.signal.aborted)throw Error('等待模型超过 105 秒，本步骤已暂停，可以重试。');throw e}
- finally{clearTimeout(timer);r.control.signal.removeEventListener('abort',stop)}
-}
-async function requestStep(r){
- if(r.offline){
-  r.activeToolEvents=[];await new Promise(resolve=>setTimeout(resolve,1250))
-  if(r.activeTask?.id==='counts')return {decision:'pass',output:'访问 10,000 → 12,000（+20%）；下单 1,200 → 1,200（持平）；支付 360 → 300（−60，−16.67%）。',evidence:'两周演示原始人数，按同一口径计算。'}
-  if(r.activeTask?.id==='rates')return {decision:'pass',output:'访问 → 下单：12% → 10%，下降 2 个百分点。\n下单 → 支付：30% → 25%，下降 5 个百分点。\n访问 → 支付：3.6% → 2.5%，'+(r.rework?'下降 1.1 个百分点，相对下降约 30.56%。':'下降 1.1%。'),evidence:'两周虚构数据；按下单/访问、支付/下单、支付/访问复算。'}
-  return sampleStep(r)
- }
- const a=phaseAt(r),base=contextFor(r),refs=a.toolRefs||[]
- r.activeToolEvents=[]
- if(!refs.length){
-  if(a.mcpRequired)throw Error('此角色需要真实 MCP 数据。请在该节点配置中绑定查询工具后重新运行。')
-  return callModelStep(r,base)
- }
- const available=[],secrets=new Map()
- for(const id of refs){
-  const m=library.servers.find(x=>id.startsWith(x.name+'/'))
-  const name=m?id.slice(m.name.length+1):'',entry=m?.catalog?.find(x=>x.name===name)
-  if(!entry||!m.consent||m.transport!=='Streamable HTTP')throw Error('工具 '+id+' 未完成可执行连接，请在该节点配置中连接服务并发现工具。')
-  if(!secrets.has(m.endpoint)){
-   const secret=await vaultOp(()=>readMcpSecret(m))
-   if(secret===null)throw Error('请为 '+m.name+' 重新连接凭证。')
-   secrets.set(m.endpoint,secret)
-  }
-  available.push({id,m,name,description:entry.description,inputSchema:entry.inputSchema})
- }
- if(available.length>12)throw Error('单角色最多绑定 12 个查询工具，请缩小选择范围。')
- const tools=available.map(({id,m,description,inputSchema})=>({id,description,inputSchema,...(m.endpoint===GH_MCP?{repository:m.repoScope}:{})}))
- if(a.mcpRequired==='github'){const g=available.find(t=>t.m.endpoint===GH_MCP&&t.name==='get_file_contents'&&githubScope(t.m.repoScope));if(!g)throw Error('请绑定已连接的 GitHub 文件读取工具。');base.role.prompt+='\n仅可读取已授权仓库 '+g.m.repoScope+'；每次查询的 owner、repo 参数必须分别匹配该仓库。不得推送或写入。文件读取结果若被截断，只可引用确实可见的部分；信息不足必须 blocked，不能声称读完整个文件。'}
- const observations=[],successful=[]
- for(let round=0;round<=8;round++){
-  const body={...base,mode:'mcp-step',text:JSON.stringify({...JSON.parse(base.text),tools,observations})}
-  if(JSON.stringify(body).length>115000)throw Error('查询数据或工具定义过长，请缩小范围。')
-  const x=await callModelStep(r,body)
-  if(!x?.call){
-   if(x?.decision==='pass'){
-    const needed=a.mcpRole==='visibility'?PW_VIS:a.mcpRole==='competitor'?PW_COMP:null
-    if(!successful.length||needed&&!successful.some(t=>t.m.endpoint===PW_MCP&&needed.has(pwName(t.name)))||a.mcpRequired==='github'&&!successful.some(t=>t.m.endpoint===GH_MCP&&t.name==='get_file_contents'&&t.fileRead))throw Error('缺少该角色所需的实际查询证据，不能标记通过。')
-    x.evidence+='\n实际 MCP 查询：'+successful.map(t=>t.id).join('、')+'。原始响应摘要见本节点记录。'
-   }
-   return x
-  }
-  const t=available.find(t=>t.id===x.call.id),args=x.call.arguments
-  if(round===8||(r.mcpCount||0)>=24)throw Error('MCP 查询达到安全上限，请缩小分析范围。')
-  if(!t||!args||typeof args!=='object'||Array.isArray(args)||JSON.stringify(args).length>12000)throw Error('模型请求了未绑定的工具或无效参数。')
-  if([...secrets.values(),r.key].some(v=>v&&JSON.stringify(args).includes(v)))throw Error('已拦截含凭证的工具参数。')
-  const ev={ref:t.id,status:'running'}
-  r.activeToolEvents.push(ev);r.mcpCount=(r.mcpCount||0)+1
-  if(typeof paint13==='function')paint13()
-  try{
-   const d=await mcpTransport(t.m,'call',secrets.get(t.m.endpoint),t.name,args,r.control.signal)
-   let result=d.text
-   for(const secret of [...secrets.values(),r.key])result=redactMcp(result,secret)
-   const short=result.length>5200?result.slice(0,5200)+'\n[摘要截断]':result
-   ev.status='done';ev.preview=short
-   observations.push({id:t.id,arguments:args,result:short,truncated:d.truncated||result.length>5200})
-   if(!/^\s*(\[\]|\{\}|null|""|\[\{"type":"text","text":""\}\])\s*$/.test(result))successful.push({...t,fileRead:typeof args.path==='string'&&args.path.trim()!==''&&args.path!=='/'&&!args.path.endsWith('/')})
-  }catch(e){ev.status='error';ev.preview=redactMcp(e.message,secrets.get(t.m.endpoint));throw Error(ev.preview)}
-  finally{if(typeof paint13==='function')paint13()}
- }
-}
-function transition(r,x){
- const a=phaseAt(r),i=r.i
- let decision=String(x?.decision||'').trim().toLowerCase()
- if(!['pass','reject','blocked'].includes(decision)||typeof x.output!=='string'||!x.output.trim()||typeof x.evidence!=='string'||!x.evidence.trim())throw Error('回复缺少结论、产物或证据。可重试此步骤。')
- if(i===r.t.steps.length&&decision==='pass'){
-  const gaps=managerEvidenceGaps(r)
-  if(gaps.length){decision='blocked';x={...x,feedback:'平台检查发现缺少有效交付证据：'+gaps.join('、'),output:'最终验收未通过。\n'+x.output}}
- }
- if(decision==='pass'&&!i&&r.interactive)dispatchPlan(r,x)
- if(r.taskGraph){
-  const fixed=r.taskGraph.find(q=>q.node===i&&(i===0||i===r.t.steps.length||a.kind==='人工'))
-  if(fixed)taskArtifact(r,fixed,{...x,decision},r.activeToolEvents||[],(r.taskState[fixed.id]?.attempts||0)+1)
- }
- const record={i,name:a.role,job:a.job,deliverable:a.out,gate:a.gate,kind:a.kind,output:x.output.trim(),evidence:x.evidence.trim(),decision,feedback:typeof x.feedback==='string'?x.feedback:'',tools:x.tools||r.activeToolEvents||[],taskArtifacts:x.taskArtifacts||r.taskGraph?.filter(q=>q.node===i).map(q=>r.taskState[q.id]?.artifact).filter(Boolean)||[]}
- r.activeToolEvents=[]
- r.history.push(record)
- const override=decision==='reject'&&i<r.t.steps.length&&r.sw&&['design','requirements','unclear'].includes(x.issue)?0:undefined
- const resolution=routeOutcome(r,i,decision,override)
- record.action=resolution.action
- if(resolution.action==='pass'){
-  r.valid[i]=record
-  r.skipped??=[]
-  for(let j=i+1;j<resolution.to&&j<r.t.steps.length;j++){
-   if(!r.skipped.includes(j))r.skipped.push(j)
-   for(const q of r.taskGraph||[])if(q.node===j)r.taskState[q.id]={status:'skipped',attempts:r.taskState[q.id]?.attempts||0}
-  }
-  r.i=resolution.to;r.feedback=''
-  record.target=r.t.steps[r.i]?.role||(r.i===r.t.steps.length?'最终核验':'交付完成')
- }else if(resolution.action==='return'){
-  const to=resolution.to
-  record.target=r.t.steps[to].role
-  if(!to)r.approved=false
-  r.feedback='请重做。审核意见：'+record.output+' '+record.feedback+'。上版产物：'+(r.valid[to]?.output||'尚无产物')
-  invalidateTaskGraph(r,to);r.valid.length=Math.min(r.valid.length,to);r.skipped=(r.skipped||[]).filter(j=>j<to);r.i=to
- }
- return resolution.status
-}
-
-function historyHtml(){}
 function approveRun(yes){
  const r=live
  if(!r||r.busy||phaseAt(r).kind!=='人工')return
- if(r.serverMode)return advanceRemote(r,yes?'approve':'reject')
- const status=transition(r,{decision:yes?'pass':'reject',output:yes?'已批准以上版本的产物，仅限本次交付。':'本轮人工审批拒绝。',evidence:'本轮人工确认 · '+new Date().toLocaleString('zh-CN')})
- saveRunCheckpoint();if(status)return endRun(r,status)
- advance(r)
-}
-async function advance(r){
- if(r.serverMode)return advanceRemote(r)
- if(r.busy||live!==r)return
- r.busy=true
- try{
- while(live===r){
-  if(r.awaitPlan||phaseAt(r).kind==='人工'){paint13(true);return}
-  const paired=r.taskGraph&&parallelPairAt(r.t,r.i)
-  const notify=()=>{if(live===r){saveRunCheckpoint();paint13()}}
-  const waiting=paired?runParallelPair(r,requestStep,notify):r.taskGraph&&r.i>0&&r.i<r.t.steps.length?runTaskNode(r,requestStep,()=>{if(live===r){saveRunCheckpoint();paint13()}}):requestStep(r)
-  paint13()
-  const x=await waiting
-  if(live!==r)return
-  const node=r.i
-  const status=transition(r,paired?x[0]:x)
-  saveRunCheckpoint()
-  if(status)return endRun(r,status)
-  if(paired&&r.i===node+1&&x[0].decision==='pass'){
-   const nextStatus=transition(r,x[1]);saveRunCheckpoint()
-   if(nextStatus)return endRun(r,nextStatus)
-  }
- }
- }catch(e){
- if(live!==r)return
- r.error=e instanceof TypeError||e instanceof SyntaxError?'连接异常，请重试当前步骤。':e.message
- saveRunCheckpoint();paint13(true)
- }finally{r.busy=false}
+ return advanceRemote(r,yes?'approve':'reject')
 }
 function endRun(r,status){
  r.control.abort();r.key='';r.status=status;r.restorable=false;live=null
  for(const st of Object.values(r.taskState||{}))if(st.status==='running')st.status='stopped'
- r.output=[r.offline?'离线预设示例':'模型生成',r.t.name,r.t.goal,...r.valid.filter(Boolean).map(x=>'## '+x.name+'\n'+x.output+'\n依据：'+x.evidence),...(r.taskGraph?['## Task 执行证据',...r.taskGraph.filter(q=>r.taskState[q.id]?.status==='done').map(q=>{const x=taskResult(r,q.id);return '### '+q.id+' · '+q.title+'\n产物：'+q.deliverable+'\n'+(x?.output||'')+'\n证据：'+(x?.evidence||'')+'\n记录 ID：'+(x?.artifactId||'')})]:[])].join('\n\n')
+ r.output=[r.offline?'预设示例':'模型生成',r.t.name,r.t.goal,...r.valid.filter(Boolean).map(x=>'## '+x.name+'\n'+x.output+'\n依据：'+x.evidence),...(r.taskGraph?['## Task 执行证据',...r.taskGraph.filter(q=>r.taskState[q.id]?.status==='done').map(q=>{const x=taskResult(r,q.id);return '### '+q.id+' · '+q.title+'\n产物：'+q.deliverable+'\n'+(x?.output||'')+'\n证据：'+(x?.evidence||'')+'\n记录 ID：'+(x?.artifactId||'')})]:[])].join('\n\n')
  saveRunCheckpoint();paint13(true)
 }
 function saveDelivery(){
@@ -2247,26 +1867,25 @@ function saveDelivery(){
  a.href=URL.createObjectURL(new Blob([$('runOutput').value],{type:'text/markdown;charset=utf-8'}));a.download='delivery.md';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)
 }
 
-function remoteEligible(t){
- return t?.demo===1&&t.demoRevision===2&&!t.steps.some(a=>a.parallelWithNext||(a.toolRefs||[]).some(ref=>!library.servers.some(m=>[GH_MCP,PW_MCP].includes(m.endpoint)&&ref.startsWith(m.name+'/'))))
-}
-function runtimeNote(){return remoteEligible(team())?'LangGraph 服务端 · 检查点 24 小时内可恢复 · 不持续后台派发':'按实际 Task 调用模型 · MCP 查询另计 · 运行记录仅存本机'}
+function runtimeNote(){return 'LangGraph 服务端 · 检查点 24 小时内可恢复 · 不持续后台派发'}
 function pauseRemote(r){
  r.control.abort();r.key='';r.status='已暂停 · 可继续';r.restorable=true;live=null;saveRunCheckpoint();paint13(true)
 }
 async function runtimeFetch(r,path,body){
- const res=await fetch(studioApi('/api/runs/'+path),{method:'POST',credentials:'omit',headers:{'Content-Type':'application/json',...(r.key?{'X-DS-Key':r.key}:{})},body:JSON.stringify(body),signal:r.control.signal,redirect:'error',cache:'no-store'})
+ const res=await fetch(studioApi('/api/runs/'+path),{method:'POST',credentials:'omit',headers:{'Content-Type':'application/json',...(r.key&&path==='step'&&['next','tool-result'].includes(body.action)?{'X-DS-Key':r.key}:{})},body:JSON.stringify(body),signal:r.control.signal,redirect:'error',cache:'no-store'})
  const x=await res.json().catch(()=>{throw Error('服务端返回异常，请重试。')})
- if(!res.ok){if(res.status===401)r.key='';throw Error(x.error||'服务端运行失败')}
+ if(!res.ok){if(res.status===401)r.key='';if(res.status===404&&r.serverId)r.expired=true;throw Error(x.error||'服务端运行失败')}
  return x
 }
 function applyRemote(r,x){
  if(!x.run||x.engine!=='langgraph')throw Error('无法识别服务端运行记录')
  // Local fields and access capability are never sent into model context.
- const {library:ignored,...snapshot}=x.run
- for(const field of ['status','error','awaitPlan','approved','plan','taskGraph','taskState','artifacts','skipped','nodeRetries','policy','sw','base'])if(!(field in snapshot))delete r[field]
+ const {library:ignored,toolContinuation:replay,...snapshot}=x.run
+ for(const field of ['status','error','awaitPlan','approved','plan','taskGraph','taskState','artifacts','skipped','nodeRetries','policy','sw','base','pendingTool','toolContinuation'])if(!(field in snapshot))delete r[field]
  Object.assign(r,snapshot,{serverId:x.id,serverRevision:x.revision})
  if(x.access)r.serverAccess=x.access
+ if(x.run.needsModelKey)r.key=''
+ if(x.expiresAt)r.expiresAt=x.expiresAt
 }
 async function runtimeSecrets(r){
  const result={}
@@ -2279,13 +1898,33 @@ async function runtimeSecrets(r){
  }
  return result
 }
+async function resolveBrowserTool(r){
+ const p=r.pendingTool
+ const m=library.servers.find(s=>s.name===p.server&&s.endpoint===p.endpoint&&s.consent&&s.transport==='Streamable HTTP'&&s.catalog?.some(t=>t.name===p.name&&mcpAllowed(t,s.endpoint)))
+ if(!m||!phaseAt(r).toolRefs?.includes(m.name+'/'+p.name))throw Error('待查询的第三方工具未获本机授权，请检查节点绑定与凭证。')
+ const secret=await vaultOp(()=>readMcpSecret(m))
+ if(secret===null)throw Error('请重新连接该第三方 MCP。')
+ const d=await mcpTransport(m,'call',secret,p.name,p.args,r.control.signal)
+ const cleaned=redactMcp(redactMcp(d.text,secret),r.key)
+ return {callId:p.callId,text:cleaned.slice(0,14080),truncated:!!d.truncated||cleaned.length>14080}
+}
+function runConfig(r){
+ if(r.offline)return {team:preset(r.t.demo),offline:true}
+ const skillNames=new Set(r.t.steps.flatMap(a=>a.skillNames||[]))
+ const refs=new Set(r.t.steps.flatMap(a=>a.toolRefs||[]))
+ const skills=library.skills.filter(x=>skillNames.has(x.name)).map(({name,body})=>({name,body}))
+ const servers=library.servers.filter(m=>m.consent&&m.catalog?.some(t=>refs.has(m.name+'/'+t.name))).map(({name,endpoint,consent,transport,repoScope,catalog})=>({
+  name,endpoint,consent,transport,repoScope,catalog:catalog.filter(t=>refs.has(name+'/'+t.name)).map(({name,description,inputSchema,annotations})=>({name,description,inputSchema,annotations}))
+ }))
+ return {team:r.t,text:r.text,context:r.context,offline:false,library:{skills,servers}}
+}
 async function advanceRemote(r,action='next'){
  if(r.busy||live!==r)return
  r.busy=true
  const viewedRevision=r.serverRevision
  try{
   if(!r.serverId){
-   const config={team:r.t,text:r.text,offline:r.offline,library:{skills:library.skills.map(({name,body})=>({name,body})),servers:library.servers.map(({name,endpoint,consent,transport,repoScope,catalog})=>({name,endpoint,consent,transport,repoScope,catalog}))}}
+   const config=runConfig(r)
    const x=await runtimeFetch(r,'create',config);if(live!==r)return;applyRemote(r,x);saveRunCheckpoint()
   }else{
    const x=await runtimeFetch(r,'state',{id:r.serverId,access:r.serverAccess});if(live!==r)return
@@ -2297,27 +1936,31 @@ async function advanceRemote(r,action='next'){
    if(r.status)return endRun(r,r.status)
    if(action==='next'&&(r.awaitPlan||phaseAt(r).kind==='人工')){paint13(true);return}
    const currentRevision=r.serverRevision
-   const payload={id:r.serverId,access:r.serverAccess,revision:currentRevision,action,secrets:action==='next'?await runtimeSecrets(r):{}}
+   r.remoteInFlight=action==='next'
+   r.parallelNodes=r.remoteInFlight&&r.taskGraph&&parallelPairAt(r.t,r.i)?[r.i,r.i+1]:[]
+   paint13()
+   const toolResult=action==='next'&&r.pendingTool?await resolveBrowserTool(r):undefined
+   const payload={id:r.serverId,access:r.serverAccess,revision:currentRevision,action:toolResult?'tool-result':action,...(toolResult?{toolResult}:{}),secrets:action==='next'?await runtimeSecrets(r):{}}
    if(live!==r)return
-   r.remoteInFlight=action==='next';paint13()
    const [x]=await Promise.all([runtimeFetch(r,'step',payload),r.offline?new Promise(resolve=>setTimeout(resolve,850)):Promise.resolve()])
    if(live!==r)return
-   r.remoteInFlight=false;applyRemote(r,x);saveRunCheckpoint();if(r.status)return endRun(r,r.status);paint13()
+   r.remoteInFlight=false;r.parallelNodes=[];applyRemote(r,x);saveRunCheckpoint();if(r.status)return endRun(r,r.status);paint13()
    action='next'
    if(r.error){paint13(true);return}
    if(x.executing||r.serverRevision===currentRevision&&!r.status){r.error='节点执行状态已刷新，请重试。';paint13(true);return}
   }
  }catch(e){
   if(live!==r)return
+  if(r.expired)return endRun(r,'检查点已失效 · 请新建任务')
   r.error=e.message||'服务端连接异常，重试将从已保存的检查点继续。'
   saveRunCheckpoint();paint13(true)
- }finally{r.remoteInFlight=false;r.busy=false}
+ }finally{r.remoteInFlight=false;r.parallelNodes=[];r.busy=false}
 }
 
 const rooms=new Map()
 const CHECKPOINT_KEY='studio.task-runs.1'
 function checkpointRun(r){
- const keys=['interactive','taskScheduler','id','t','base','text','context','offline','i','rework','history','valid','feedback','requests','mcpCount','plan','policy','sw','awaitPlan','approved','taskGraph','taskState','artifacts','planVersion','nodeRetries','skipped','error','status','output','restorable','serverMode','serverId','serverAccess','serverRevision']
+ const keys=['interactive','taskScheduler','id','t','base','text','context','offline','i','rework','history','valid','feedback','requests','mcpCount','plan','policy','sw','awaitPlan','approved','taskGraph','taskState','artifacts','planVersion','nodeRetries','skipped','error','status','output','restorable','serverMode','serverId','serverAccess','serverRevision','expiresAt']
  const copy=Object.fromEntries(keys.filter(k=>r[k]!==undefined).map(k=>[k,r[k]]))
  return JSON.parse(JSON.stringify(copy,(key,value)=>typeof value==='string'&&r.key&&value.includes(r.key)?value.split(r.key).join('[已隐藏密钥]'):value))
 }
@@ -2342,7 +1985,9 @@ function restoreRunCheckpoints(){
    const runs=entry.runs.filter(r=>r?.t?.steps?.length&&Array.isArray(r.history)&&Array.isArray(r.valid)&&Number.isInteger(r.i)&&r.i>=0&&r.i<=r.t.steps.length+1).slice(-3).map(r=>{
     const interrupted=!r.status||r.restorable
     if(interrupted){
-     r.status='已暂停 · 可继续';r.restorable=true;r.error=''
+     const expired=r.serverMode&&r.expiresAt&&r.expiresAt<=Date.now()
+     r.status=expired?'检查点已失效 · 请新建任务':r.serverMode?'已暂停 · 可继续':'旧运行记录 · 请新建任务'
+     r.restorable=!!r.serverMode&&!expired;r.error=''
      for(const st of Object.values(r.taskState||{}))if(st.status==='running')st.status='error'
     }
     r.busy=false;r.key='';r.control=new AbortController()
@@ -2356,7 +2001,7 @@ function restoreRunCheckpoints(){
 async function resumeCheckpoint(index){
  if(live)return
  const r=room13().runs[index]
- if(!r?.restorable||index!==room13().runs.length-1)return
+ if(!r?.serverMode||!r.restorable||index!==room13().runs.length-1)return
  let key=''
  if(!r.offline){
   key=await vaultOp(readKey).catch(()=>'')
@@ -2367,7 +2012,7 @@ async function resumeCheckpoint(index){
 function resumeWithKey(r,key){
  if(live)return
  r.restorable=false;delete r.status;r.key=key;r.control=new AbortController();r.busy=false;r.error=''
- live=r;saveRunCheckpoint();advance(r)
+ live=r;saveRunCheckpoint();advanceRemote(r)
 }
 function room13(){
  if(!rooms.has(k))rooms.set(k,{runs:[],draft:''})
@@ -2393,7 +2038,7 @@ function switchRoom(n){
 }
 function resetRoom(){
  if(live)return
- if(room13().runs.length&&!confirm('清除本团队的本机对话与执行记录？'))return
+ if(room13().runs.length&&!confirm('清除本机对话和执行记录？清除后将无法恢复，服务端检查点将在最后一次推进 24 小时后失效。'))return
  rooms.delete(k);saveRunCheckpoint();showRoom()
 }
 function fillExample(){
@@ -2418,12 +2063,12 @@ async function keyBadge(){
  $('modelBtn').textContent=saved?'模型设置 · 已保存':'模型设置'
 }
 function settings13(go=false){
- modal(go?'配置模型后发送':'模型设置',(go?'<p>尚未读取到可用的模型 Key，需求已保留。</p>':'')+keyPanel()+'<small id="backendHealth" role="status">正在检查后端连接…</small><p class="note">密钥经本站转发。需求、本轮上游产物、角色、技能正文及追问所需的上一轮摘要将发送至配置的模型服务（api.deepseek.com）。软件团队运行记录还会保存于服务端，检查点 24 小时内可恢复；其他团队记录仅保存在本机。关闭页面不会继续派发新节点。请勿填写公司敏感信息。</p><div id="aiError" class="danger"></div><button class="wide primary" id="use13">'+(go?'保存并发送':'完成')+'</button>'+((go&&unchangedDemo(team()))?'<button class="wide" onclick="dlg.close();sendChat(true)">运行预设离线演示</button>':''))
+ modal(go?'配置模型后发送':'模型设置',(go?'<p>尚未读取到可用的模型 Key，需求已保留。</p>':'')+keyPanel()+'<small id="backendHealth" role="status">正在检查后端连接…</small><p class="note">密钥经本站转发。需求、本轮上游产物、角色、技能正文及追问所需的上一轮摘要将发送至配置的模型服务（api.deepseek.com）。所有团队运行记录均保存于服务端，检查点 24 小时内可恢复；第三方 MCP 通过本机浏览器中转。关闭页面不会继续派发新节点。请勿填写公司敏感信息。</p><div id="aiError" class="danger"></div><button class="wide primary" id="use13">'+(go?'保存并发送':'完成')+'</button>'+((go&&unchangedDemo(team()))?'<button class="wide" onclick="dlg.close();sendChat(true)">运行预设演示</button>':''))
  const health=$('backendHealth')
  fetch(studioApi('/api/health'),{credentials:'omit',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(8000)})
   .then(r=>{if(!r.ok)throw Error();return r.json()})
-  .then(d=>{if(health.isConnected)health.textContent=d.status==='ok'?'后端连接正常':'后端暂不可用'})
-  .catch(()=>{if(health.isConnected)health.textContent='后端暂不可用；其他团队仍可运行本机离线示例'})
+  .then(d=>{if(health.isConnected)health.textContent=d.status==='ok'&&d.runtime==='langgraph-d1'?'后端连接正常':'后端暂不可用'})
+  .catch(()=>{if(health.isConnected)health.textContent='后端暂不可用，团队会话需要联网。流程设计仍可使用。'})
  $('use13').onclick=async()=>{
   const b=$('use13');b.disabled=true
   const key=await selectedKey()
@@ -2437,7 +2082,7 @@ dlg.addEventListener('close',keyBadge)
 function welcome13(){
  const t=team()
 
- return '<div class="welcome"><h1>新建交付任务</h1><p>'+E(t.goal||'向团队发送你的第一条需求')+'</p>'+(unchangedDemo(t)?'<div class="preview13"><small>示例任务</small><b>'+E(['为巴黎航线写一封英文促销邮件','审查 Agent Team Studio 仓库，生成依赖状态回归测试草案','访问涨了 20%，为什么支付人数反而少了 60 人？','诊断 AI 可见度，生成 GEO 优化报告'][t.demo])+'</b><div class="row"><button onclick="fillExample()">使用这条需求</button><button class="link" onclick="sendChat(true)">离线演示</button></div></div>':'')+'</div>'
+ return '<div class="welcome"><h1>新建交付任务</h1><p>'+E(t.goal||'向团队发送你的第一条需求')+'</p>'+(unchangedDemo(t)?'<div class="preview13"><small>示例任务</small><b>'+E(['为巴黎航线写一封英文促销邮件','审查 Agent Team Studio 仓库，生成依赖状态回归测试草案','访问涨了 20%，为什么支付人数反而少了 60 人？','诊断 AI 可见度，生成 GEO 优化报告'][t.demo])+'</b><div class="row"><button onclick="fillExample()">使用这条需求</button><button class="link" onclick="sendChat(true)">预设演示</button></div></div>':'')+'</div>'
 }
 function focusUnit(i){
  const list=$('feed').querySelectorAll('[data-unit="'+i+'"]')
@@ -2606,7 +2251,8 @@ function unit13(r,i,j,x){
  }
  if(!x){
   if(r.error){events+=eventLine('执行受阻',r.error,'reason');if(a.toolRefs?.length)events+='<button class="link" onclick="reauthMcpNode()">重新连接本节点工具</button>'}
-  else if(a.kind!=='人工')events+=eventLine('当前状态',(r.offline?'离线演示 · ':'正在调用模型或查询工具，等待返回（可停止） · ')+'等待「'+a.out+'」产出')
+  else if(r.pendingTool)events+=eventLine('只读查询',r.pendingTool.server+' / '+r.pendingTool.name+' · 浏览器中转')
+  else if(a.kind!=='人工')events+=eventLine('当前状态',(r.offline?'预设演示 · ':'正在调用模型或查询工具，等待返回（可暂停） · ')+'等待「'+a.out+'」产出')
   else {const doc=r.valid.filter(v=>v&&r.t.steps[v.i]?.kind==='执行').at(-1);events+='<div class="runPaper">'+E(doc?.output||r.text)+'</div>'}
  }else{
   events+=eventLine(a.kind==='人工'?'审批结果':pass?'已产出':'已检查',a.out)
@@ -2621,7 +2267,7 @@ function unit13(r,i,j,x){
 function thread13(r,index){
  const rows=r.history.map((x,j)=>unit13(r,x.i,j,x)).join('')
  const here=r===live&&!r.awaitPlan
- return '<div class="bubble"><div class="requestLabel">任务需求</div><span>'+E(r.text)+'</span></div><div class="runlabel">'+(r.offline?'离线演示 · 预设内容':r.requests+' 次模型调用'+(r.mcpCount?' · '+r.mcpCount+' 次 MCP':''))+'　/　'+E(r.t.name)+'　/　返工 '+r.rework+' 次'+(r.taskGraph?' · '+r.taskGraph.filter(q=>r.taskState[q.id]?.status==='done').length+'/'+r.taskGraph.length+' Tasks':'')+(r.serverMode?' · LangGraph 服务端':'')+'</div>'+reviewTrailHTML(r)+(!r.awaitPlan?planHTML(r):'')+rows+(r.awaitPlan?planHTML(r):'')+(r===live&&r.awaitPlan?'':here?(r.parallelNodes?.length?r.parallelNodes:[r.i]).map((i,j)=>unit13(r,i,r.history.length+j)).join(''):'<div class="receipt"><b>'+E(r.status)+'</b>'+(r.status==='已交付'?'<button onclick="receipt13('+index+')">查看交付包</button>':r.restorable&&r===room13().runs.at(-1)?'<button onclick="resumeCheckpoint('+index+')">继续执行</button>':'')+'</div>')
+ return '<div class="bubble"><div class="requestLabel">任务需求</div><span>'+E(r.text)+'</span></div><div class="runlabel">'+(r.offline?'预设演示 · 无模型调用':r.requests+' 次模型调用'+(r.mcpCount?' · '+r.mcpCount+' 次 MCP':''))+'　/　'+E(r.t.name)+'　/　返工 '+r.rework+' 次'+(r.taskGraph?' · '+r.taskGraph.filter(q=>r.taskState[q.id]?.status==='done').length+'/'+r.taskGraph.length+' Tasks':'')+(r.serverMode?' · LangGraph 服务端':'')+'</div>'+reviewTrailHTML(r)+(!r.awaitPlan?planHTML(r):'')+rows+(r.awaitPlan?planHTML(r):'')+(r===live&&r.awaitPlan?'':here?(r.parallelNodes?.length?r.parallelNodes:[r.i]).map((i,j)=>unit13(r,i,r.history.length+j)).join(''):'<div class="receipt"><b>'+E(r.status)+'</b>'+(r.status==='已交付'?'<button onclick="receipt13('+index+')">查看交付包</button>':r.restorable&&r===room13().runs.at(-1)?'<button onclick="resumeCheckpoint('+index+')">继续执行</button>':'')+'</div>')
 }
 function paint13(force=false){
  const f=$('feed'),bottom=force||f.scrollHeight-f.scrollTop-f.clientHeight<110
@@ -2632,7 +2278,7 @@ function paint13(force=false){
  paintRail()
  $('counter').textContent=live?(live.awaitPlan?'待派工':live.error?'暂停':phaseAt(live).role+' · '+(live.i+1)+' / '+(live.t.steps.length+1)):rs.at(-1)?.status||''
  for(const id of ['fresh','switchTeam','modeChat','mode13','example','offlineSend','modelBtn','new15','export15'])$(id).disabled=!!live||sendPending
- $('send').disabled=sendPending; $('send').textContent=sendPending?'准备中…':live?(live.serverMode?'暂停':'停止'):'发送 ↑'
+ $('send').disabled=sendPending; $('send').textContent=sendPending?'准备中…':live?'暂停':'发送 ↑'
  $('chat').placeholder=live?'团队正在执行，可先写下下一条需求…':rs.length?'继续补充需求，团队将重新执行…':'把需求发给团队，说明希望交付什么…'
  $('attention').innerHTML=!live?'':live.awaitPlan?'<div class="row"><b class="space">确认计划</b><button onclick="authorize13(false)">取消</button><button class="primary" onclick="authorize13(true)">批准派工</button></div>':live.error?'<div class="row"><b class="space">执行已暂停</b><button class="primary" onclick="retry13()">重试当前步骤</button></div>':phaseAt(live).kind==='人工'?'<div class="row"><b class="space">待人工审批</b><button onclick="approveRun(false)">拒绝</button><button class="primary" onclick="approveRun(true)">批准并继续</button></div>':''
  f.scrollTop=bottom?f.scrollHeight:scroll
@@ -2645,7 +2291,7 @@ function prepareSendStatus(pending){
  if($('offlineSend'))$('offlineSend').disabled=pending
 }
 async function sendChat(offline){
- if(live){if(live.serverMode){pauseRemote(live);return}endRun(live,'已停止');return}
+ if(live){pauseRemote(live);return}
  if(sendPending)return
  if(offline){
   if(unchangedDemo(team())){$('chat').blur();start13(true,'')}
@@ -2676,7 +2322,7 @@ function openRequiredTools(i){
 }
 function showRequiredToolDialog(i){
  const node=steps()[i],name=node.mcpRequired==='github'?'GitHub':'Promptwatch',demo=unchangedDemo(team())
- modal(name+' 尚未连接或绑定','<p>本次实际运行需要「'+E(node.role)+'」读取 '+name+' 数据。目前尚未启动模型调用，需求已保留。</p><button class="primary wide" onclick="openRequiredTools('+i+')">连接 '+name+' 并选择只读工具</button>'+(demo?'<button class="wide" onclick="dlg.close();sendChat(true)">运行预设离线演示</button><p class="note">离线演示使用内置示例，不读取真实仓库或外部系统，也不会发送、提交或发布。</p>':'')+'<button class="wide link" onclick="dlg.close()">返回会话</button>')
+ modal(name+' 尚未连接或绑定','<p>本次实际运行需要「'+E(node.role)+'」读取 '+name+' 数据。目前尚未启动模型调用，需求已保留。</p><button class="primary wide" onclick="openRequiredTools('+i+')">连接 '+name+' 并选择只读工具</button>'+(demo?'<button class="wide" onclick="dlg.close();sendChat(true)">运行预设演示</button><p class="note">演示由服务端运行内置示例，不读取真实仓库或外部系统，也不会发送、提交或发布。</p>':'')+'<button class="wide link" onclick="dlg.close()">返回会话</button>')
 }
 function ensureNodeTools(showDialog=false){
  const missing=steps().findIndex(a=>['promptwatch','github'].includes(a.mcpRequired)&&!a.toolRefs?.some(ref=>library.servers.some(m=>{
@@ -2696,17 +2342,16 @@ function start13(offline,key){
  const t=team(),room=room13();
  const text=offline?scenarios[t.demo].task:$('chat').value.trim()
  if(!text||/(?:^|[^a-zA-Z0-9_])(?:sk-[a-zA-Z0-9_-]{12,}|github_pat_[a-zA-Z0-9_]{20,}|gh[pousr]_[a-zA-Z0-9_]{20,})/.test(text))return $('attention').textContent='请填写不含密钥的任务需求。'
- const serverMode=remoteEligible(t)
- if(serverMode&&!offline&&!confirm('本次软件任务将使用服务端 LangGraph；需求、配置、角色产物和查询证据将保留为服务器检查点（24小时内可恢复）。请勿提交公司敏感数据。是否继续？'))return
+ if(!offline&&!confirm('将向服务端发送本次需求、上轮摘要、角色配置及绑定的技能和工具说明。产物和查询结果也会保存在检查点，24 小时内可恢复。请勿提交敏感信息。继续运行？'))return
  const prev=room.runs.at(-1)
- const context=prev&&!prev.offline?{request:prev.text.slice(0,800),result:prev.valid.filter(x=>prev.t.steps[x.i]?.kind==='执行').slice(-2).map(x=>x.output.slice(0,1400))}:undefined
+ const context=prev&&!prev.offline?{request:prev.text.slice(0,800),result:prev.valid.filter(x=>x&&prev.t.steps[x.i]?.kind==='执行').slice(-2).map(x=>x.output.slice(0,1400))}:undefined
  if(!offline){room.draft='';$('chat').value='';resizeMessage()}
  setRoster(true);$('chat').blur()
- live={interactive:true,taskScheduler:true,id:++runSeq,t:structuredClone(t),key,text,context,offline,serverMode,i:0,rework:0,history:[],valid:[],feedback:'',control:new AbortController(),busy:false,requests:0}
+ live={interactive:true,taskScheduler:true,id:++runSeq,t:structuredClone(t),key,text,context,offline,serverMode:true,i:0,rework:0,history:[],valid:[],feedback:'',control:new AbortController(),busy:false,requests:0}
  room.runs.push(live)
  saveRunCheckpoint();$('feed').scrollTop=$('feed').scrollHeight
- if(live.serverMode)paint13(true)
- advance(live)
+ paint13(true)
+ advanceRemote(live)
 }
 async function retry13(){
  const r=live;if(!r||r.busy)return
@@ -2717,9 +2362,9 @@ async function retry13(){
    const key=await selectedKey()
    if(!key)return $('aiError').textContent='请粘贴有效 Key'
    if(live!==r||!dlg.open)return
-   r.key=key;dlg.close();r.error='';advance(r)
+   r.key=key;dlg.close();r.error='';advanceRemote(r)
   }
- }else{r.error='';advance(r)}
+ }else{r.error='';advanceRemote(r)}
 }
 function receipt13(j){
  const r=room13().runs[j]

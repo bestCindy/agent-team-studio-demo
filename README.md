@@ -4,13 +4,24 @@
 
 **Build Teams, Deliver Outcomes.**
 
-An interactive demonstration of configurable agent teams for end-to-end delivery. Design roles, skills, MCP bindings, acceptance criteria, handoffs, review loops, and human approval gates.
+[Open the demo](https://bestcindy.github.io/agent-team-studio-demo/)
 
-- Four ready-to-run team templates, including a GEO optimization team.
-- Offline demonstrations, real model-backed execution, and read-only MCP connections with user-provided credentials.
-- Team configuration export. The demo does not contain credentials or private project data.
-- The software delivery template runs on a TypeScript backend using LangChain.js and LangGraph.js, with database-backed step checkpoints, task dependencies, review/rework and explicit human gates. Other templates retain the original browser runtime.
+Select a team and choose **预设演示** to try a sample run without an API key. Approve the manager’s plan, follow the work and review trail, then approve the proposed deliverable. The software example shows a reviewer returning a draft to the developer and reviewing the revision. It creates no commits, branches or pull requests.
 
-The browser interface is hosted on GitHub Pages. The independently hosted backend uses D1 to retain software-team run snapshots for 24-hour resumption. The browser dispatches each next station; closing the page does not start further work. Model and MCP credentials are kept in the browser and supplied for authorized requests, not stored in run checkpoints. Live calls may incur charges on your accounts. Do not submit confidential data.
+## What you can build
 
-The repository contains the public demo frontend, not the private development repository or the backend source.
+- Start with multilingual marketing, software delivery, flight operations or GEO optimization, or design a custom team.
+- Configure each role’s responsibilities, Skills, read-only MCP tools, acceptance criteria, handoffs, rework limits and human approvals.
+- Follow task dependencies and review evidence, then export the team definition or download a delivery report.
+
+## How it runs
+
+All four presets and custom team conversations use the same TypeScript backend. LangGraph.js coordinates planning, execution, review, human approval and final acceptance. LangChain.js handles model calls for team creation, single-agent text trials and live tasks. Preset runs use sample data and require an internet connection. Workflow design and route simulation are local.
+
+The browser requests each new step. Closing the page stops further dispatch. D1 checkpoints can be resumed from the same browser for 24 hours after the last step. Older browser-only runs remain viewable but cannot resume on the server.
+
+GitHub and Promptwatch use read-only relays. Other Streamable HTTP MCP services must allow browser access and advertise read-only tools. The browser sends their results back to the run as client-reported evidence.
+
+## Data and access
+
+This public repository contains the GitHub Pages frontend. The backend and database are hosted separately. Live model and MCP usage may incur charges on your accounts. Keys are supplied for authorized calls and excluded from checkpoints. Run inputs, selected skills, outputs and query evidence may be stored in checkpoints. Do not submit confidential data.
